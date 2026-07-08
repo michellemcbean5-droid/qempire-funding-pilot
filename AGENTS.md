@@ -1,177 +1,149 @@
-# AGENTS.md — Q-Empire FundingPilot
-
-> This file provides context for AI agents (Cursor, Copilot, Claude, etc.) working on this codebase.
-
----
+# AGENTS.md
 
 ## Project Identity
 
-**Name:** Q-Empire FundingPilot  
-**Type:** Fullstack TypeScript web application (Node.js)  
-**Purpose:** AI-powered funding discovery, bulk application automation, and outreach platform for businesses seeking grants, loans, and VC investment.
+**Name**: Q-Empire FundingPilot
+**Purpose**: AI-powered funding discovery, application automation, and outreach platform
+**Category**: Fintech / SaaS / Mobile
+**Owner**: Q-Empire Automation Division
+**License**: MIT
 
 ---
 
-## Architecture Overview
+## Tech Stack
 
-### Frontend (Client)
-- **Framework:** React 19 + TypeScript
-- **Styling:** Tailwind CSS 4 + Radix UI primitives + custom cyberpunk dark theme
-- **Routing:** Wouter (lightweight React router)
-- **State:** TanStack Query (React Query) for server state, local React state for UI
-- **Build Tool:** Vite 7 with custom plugins (Manus runtime, debug collector)
-- **Entry:** `client/index.html` → `client/src/main.tsx` → `client/src/App.tsx`
+### Web Platform
+| Layer | Technology | Version |
+|-------|------------|---------|
+| Frontend | React | 19.2.1 |
+| Styling | Tailwind CSS | 4.1.14 |
+| Build Tool | Vite | 7.1.7 |
+| Router | Wouter | 3.7.1 |
+| Backend | Express | 4.21.2 |
+| API | tRPC | 11.6.0 |
+| ORM | Drizzle ORM | 0.44.5 |
+| Database | MySQL | 8.0+ |
+| Auth | Manus OAuth 2.0 | - |
+| Storage | AWS S3 | SDK v3 |
 
-### Backend (Server)
-- **Framework:** Express + tRPC 11
-- **Database:** MySQL via Drizzle ORM
-- **Auth:** Manus OAuth 2.0 with JWT cookie sessions
-- **AI/LLM:** OpenAI-compatible API via `server/_core/llm.ts`
-- **Storage:** AWS S3 for document uploads
-- **Entry:** `server/_core/index.ts`
-
-### Database Schema (`drizzle/schema.ts`)
-| Table | Purpose |
-|-------|---------|
-| `users` | OAuth users with role (`user`/`admin`) |
-| `business_profiles` | Company info, industry, revenue, funding needs |
-| `business_documents` | Uploaded files (S3 keys) |
-| `funding_opportunities` | AI-discovered grants/loans/VC matches |
-| `applications` | Generated application content & cover letters |
-| `outreach_emails` | Personalized emails with tracking status |
-| `application_batches` | Bulk application job tracking |
+### Mobile Platform
+| Layer | Technology | Version |
+|-------|------------|---------|
+| Framework | React Native | 0.76.0 |
+| Expo SDK | Expo | 52.0.0 |
+| Navigation | React Navigation | 7.0.0 |
+| State | Zustand | 5.0.0 |
+| Storage | MMKV | 3.2.0 |
+| AI | HuggingFace API | Free tier |
+| Monetization | react-native-iap | 12.15.0 |
+| Ads | Google Mobile Ads | 14.0.0 |
+| Notifications | expo-notifications | 0.29.0 |
 
 ---
 
-## Key Conventions
+## Agent Rules
 
-### TypeScript
-- **Strict mode enabled** — no implicit any
-- Path aliases: `@/` → `client/src/`, `@shared/` → `shared/`
-- Types exported from `shared/types.ts`
-- Test files co-located: `server/*.test.ts`
+### Code Quality
+- **TypeScript**: Strict mode enabled. No `any` types without explicit justification.
+- **Testing**: All new features require unit tests. Target 80%+ coverage.
+- **Formatting**: Prettier with project config. Run `pnpm format` before commit.
+- **Linting**: TypeScript compiler as linter (`pnpm check`). No ESLint (project uses TS strict).
 
-### tRPC Router Pattern
-All API routes defined in `server/routers.ts`:
-- `publicProcedure` — no auth required
-- `protectedProcedure` — requires valid session
-- `adminProcedure` — extends protected, checks `role === "admin"`
+### Architecture
+- **Separation of Concerns**: UI components in `components/`, business logic in `hooks/` and `services/`, state in `store/`.
+- **No Raw SQL**: All database access through Drizzle ORM or `server/db.ts`.
+- **AI Isolation**: LLM calls isolated in `server/ai.ts` and `mobile/src/services/aiService.ts`. Routers don't invoke LLM directly.
+- **Mobile-First**: All web features must have mobile equivalents or graceful degradation.
 
-### AI Function Pattern (`server/ai.ts`)
-All LLM calls go through `invokeLLM()` with structured JSON prompts:
-1. System prompt sets persona (FundingPilot AI)
-2. User prompt includes business context
-3. Response extracted via `extractContent()`
-4. Parsed safely with `safeParseJSON<T>()`
+### State Management
+- **Web**: TanStack Query for server state, React Context for theme/auth, local state for forms.
+- **Mobile**: Zustand with MMKV persistence for all stores. No Context API for global state.
+- **Offline**: All mobile stores persist to MMKV. App works fully offline after first load.
 
-### Database Pattern (`server/db.ts`)
-- Lazy singleton: `getDb()` returns cached Drizzle instance
-- All queries gracefully handle missing DB (return empty arrays/defaults)
-- `upsertUser` uses MySQL `onDuplicateKeyUpdate`
+### AI Integration
+- **Free APIs Only**: HuggingFace Inference API (10K requests/month free tier).
+- **Local Fallback**: All AI features have local heuristic implementations for offline use.
+- **No API Keys in Code**: Use `EXPO_PUBLIC_HF_API_KEY` env var. Never commit keys.
+
+### Monetization
+- **4 Tiers**: Free (ads) → Basic ($9.99) → Pro ($29.99) → Elite ($99.99).
+- **Feature Gating**: All premium features check `canUseFeature()` before execution.
+- **Upgrade Prompts**: Strategic placement after 3 searches, on AI feature access, at application submission.
+- **Master Codes**: Hardcoded in `subscriptionStore.ts` (offline capability). Consider server-side in production.
+
+### Security
+- **No Secrets in Repo**: `.env.example` for templates, `.env` in `.gitignore`.
+- **JWT**: HTTP-only cookies, signed with `JWT_SECRET` (min 64 chars in production).
+- **Mobile Storage**: MMKV encrypted storage. No plain text tokens.
+- **Input Validation**: Zod schemas on all tRPC inputs and mobile forms.
+
+### Performance
+- **Lazy Loading**: Dynamic imports for web pages. Code splitting via Vite.
+- **Caching**: TanStack Query caching on web. MMKV persistence on mobile.
+- **Images**: Optimized assets. WebP where supported. Lazy loading for lists.
+- **Skeleton Screens**: All async data loading shows skeleton placeholders.
 
 ### Error Handling
-- tRPC errors: `TRPCError` with codes (`NOT_FOUND`, `FORBIDDEN`, `PRECONDITION_FAILED`)
-- DB errors: logged + thrown for upstream handling
-- Client: React ErrorBoundary in `App.tsx`
+- **Error Boundaries**: React Error Boundaries on mobile. Try/catch on all async operations.
+- **Graceful Degradation**: Database unavailable? Return empty arrays/defaults. AI offline? Use local fallback.
+- **User Feedback**: Toast notifications for success/error. Haptic feedback on mobile.
+
+### Documentation
+- **Code Comments**: JSDoc for public APIs. Inline comments for complex logic.
+- **README Updates**: Update README.md when adding major features.
+- **Docs Folder**: Architecture, API reference, deployment guides in `docs/`.
+
+### Git Workflow
+- **Branch Naming**: `feature/description`, `fix/description`, `docs/description`.
+- **Commit Messages**: Conventional commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`).
+- **PR Requirements**: Green CI, passing tests, updated docs, reviewed by 1+ person.
+
+### Mobile-Specific Rules
+- **Platform Checks**: Always check `Platform.OS` before native-only features.
+- **Expo Go Limitations**: Native modules (IAP, AdMob) require development builds. Document this.
+- **Deep Linking**: All screens must be reachable via deep link. Test with `qempire-funding://` scheme.
+- **Push Notifications**: Request permission on first relevant action, not at launch.
+- **Accessibility**: Minimum touch target 44x44. Screen reader labels on all interactive elements.
 
 ---
 
-## File Reference Map
+## File Organization
 
-| File | Purpose |
-|------|---------|
-| `server/routers.ts` | All tRPC routes (auth, business, funding, applications, outreach, dashboard, admin) |
-| `server/ai.ts` | LLM prompt engineering for discovery, applications, emails, summaries |
-| `server/db.ts` | All database queries (users, profiles, opportunities, applications, emails, batches) |
-| `server/_core/env.ts` | Environment variable validation |
-| `server/_core/trpc.ts` | tRPC context builder, middleware, router factory |
-| `server/_core/context.ts` | Request context type (user, req, res) |
-| `server/_core/llm.ts` | LLM API client |
-| `server/_core/notification.ts` | Owner notification system |
-| `server/_core/storageProxy.ts` | S3 storage abstraction |
-| `drizzle/schema.ts` | MySQL table definitions with Drizzle ORM |
-| `shared/const.ts` | Shared constants (cookie names, etc.) |
-| `shared/types.ts` | Shared TypeScript types |
-| `client/src/App.tsx` | Root component with route definitions |
-| `vite.config.ts` | Vite config with custom Manus plugins |
-| `vitest.config.ts` | Test configuration (node environment) |
+```
+client/src/          → User-facing web code
+  pages/             → One file per route
+  components/        → Reusable UI (ui/ = Radix primitives)
+  hooks/             → Data fetching & side effects
+  contexts/          → Global state providers
+  lib/               → Pure utility functions
 
----
+server/              → API & business logic
+  _core/             → Framework-level modules
+  *.test.ts          → Co-located tests
 
-## Environment Variables
+mobile/src/          → Mobile app code
+  screens/           → One file per screen (11 screens)
+  components/        → Reusable UI components
+  hooks/             → Custom React hooks
+  store/             → Zustand stores (7 stores)
+  services/          → AI + monetization services
+  navigation/        → React Navigation setup
+  __tests__/         → Jest test files
 
-Critical env vars (see `.env.example` for full list):
-- `DATABASE_URL` — MySQL connection
-- `JWT_SECRET` — Cookie signing
-- `VITE_APP_ID`, `OAUTH_SERVER_URL` — Manus OAuth
-- `BUILT_IN_FORGE_API_URL`, `BUILT_IN_FORGE_API_KEY` — LLM API
-- `OWNER_OPEN_ID` — Initial admin user
+drizzle/             → Database schema & migrations
+shared/              → Cross-boundary types/constants
+docs/                → Documentation
+```
 
 ---
 
-## Testing Strategy
+## Communication
 
-- **Framework:** Vitest 2 (node environment)
-- **Pattern:** Mock DB (`vi.mock("./db")`), mock AI (`vi.mock("./ai")`), mock notifications/storage
-- **Coverage:** All tRPC routers have unit tests in `server/*.test.ts`
-- **Run:** `pnpm test`
-
----
-
-## Common Tasks for Agents
-
-### Adding a New tRPC Route
-1. Add router in `server/routers.ts` under appropriate namespace
-2. Add DB queries in `server/db.ts` if needed
-3. Add tests in `server/*.test.ts`
-4. Add frontend page/component in `client/src/pages/` or `client/src/components/`
-5. Wire route in `client/src/App.tsx`
-
-### Adding a New Database Table
-1. Define schema in `drizzle/schema.ts` with `mysqlTable()`
-2. Export `Table`, `InsertTable` types
-3. Add queries in `server/db.ts`
-4. Generate migration: `pnpm db:push`
-5. Add tests
-
-### Adding AI Functionality
-1. Add function in `server/ai.ts` with structured JSON prompt
-2. Use `extractContent()` + `safeParseJSON<T>()` for response handling
-3. Add mock in test files
-4. Wire into tRPC router
+- **Issues**: GitHub Issues for bugs and feature requests
+- **Discussions**: GitHub Discussions for questions and ideas
+- **Security**: Email security@qempire.com for vulnerability reports (do not open public issues)
 
 ---
 
-## Styling Guide
-
-- **Theme:** Dark cyberpunk (`#0D0D2B` background, `#4169E1` primary)
-- **Fonts:** Inter + Space Grotesk (loaded in `client/index.html`)
-- **Components:** Radix UI primitives styled with Tailwind (`@/components/ui/*`)
-- **Animations:** Framer Motion for transitions
-- **Icons:** Lucide React
-
----
-
-## Security Notes
-
-- **NEVER** commit `.env` files
-- Cookie secrets must be cryptographically random
-- S3 uploads validated by MIME type and size
-- All file access scoped to `userId`
-- Admin routes use `adminProcedure` middleware
-
----
-
-## Troubleshooting
-
-| Issue | Solution |
-|-------|----------|
-| `DATABASE_URL required` | Set env var or drizzle commands fail |
-| Type errors in client | Ensure `vite/client` types are in `tsconfig.json` |
-| Tests fail with module error | Check `vitest.config.ts` aliases match `vite.config.ts` |
-| Build fails | Ensure `NODE_ENV=development` for build, not `production` |
-| OAuth redirect loop | Verify `OAUTH_SERVER_URL` and `VITE_APP_ID` |
-
----
-
-*Last updated: 2025-01-08*
+*AGENTS.md Version: 2.0.0*
+*Last Updated: July 2024*

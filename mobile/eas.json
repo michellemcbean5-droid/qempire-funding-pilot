@@ -1,6 +1,7 @@
 {
   "cli": {
-    "version": ">= 14.0.0"
+    "version": ">= 14.0.0",
+    "appVersionSource": "remote"
   },
   "build": {
     "development": {
@@ -21,11 +22,17 @@
       "ios": {
         "simulator": false,
         "enterpriseProvisioning": "adhoc"
+      },
+      "env": {
+        "APP_VARIANT": "preview"
       }
     },
     "production": {
       "distribution": "store",
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "production"
+      }
     }
   },
   "submit": {

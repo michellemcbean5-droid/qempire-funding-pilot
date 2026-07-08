@@ -1,292 +1,260 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  ActivityIndicator,
-  SafeAreaView,
-  StatusBar,
-  Platform,
-  Alert,
-  Text,
-  TouchableOpacity,
-} from 'react-native';
-import { WebView } from 'react-native-webview';
+import React from 'react';
+import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { View, Text, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
-import * as Notifications from 'expo-notifications';
-import * as Device from 'expo-device';
-import Constants from 'expo-constants';
-import { MobileAds } from 'react-native-google-mobile-ads';
-import { useNotifications } from './hooks/useNotifications';
-import { useIAP } from './hooks/useIAP';
-import { useSubscriptionStore } from './store/subscriptionStore';
-import AdBanner from './components/AdBanner';
-import SubscriptionScreen from './screens/SubscriptionScreen';
 
-// Configure push notification handler
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
+import HomeScreen from './src/screens/HomeScreen';
+import FundingDetailScreen from './src/screens/FundingDetailScreen';
+import PortfolioScreen from './src/screens/PortfolioScreen';
+import AIScreen from './src/screens/AIScreen';
+import InsightsScreen from './src/screens/InsightsScreen';
+import NotificationsScreen from './src/screens/NotificationsScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
+import SubscriptionScreen from './src/screens/SubscriptionScreen';
+import ApplicationEditorScreen from './src/screens/ApplicationEditorScreen';
+import AnalyticsScreen from './src/screens/AnalyticsScreen';
+import WebViewScreen from './src/screens/WebViewScreen';
 
-// AdMob Test IDs (replace with production IDs before release)
-const AD_UNIT_IDS = {
-  ios: 'ca-app-pub-3940256099942544/2934735716',
-  android: 'ca-app-pub-3940256099942544/6300978111',
+import { useNotificationStore } from './src/store/notificationStore';
+
+const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator();
+
+const linking = {
+  prefixes: ['qempire-funding://', 'https://qempire.com'],
+  config: {
+    screens: {
+      Main: {
+        screens: {
+          Home: 'home',
+          Portfolio: 'portfolio',
+          AI: 'ai',
+          Insights: 'insights',
+          Analytics: 'analytics',
+          Settings: 'settings',
+        },
+      },
+      FundingDetail: 'funding/:id',
+      Notifications: 'notifications',
+      Profile: 'profile',
+      Subscription: 'subscription',
+      ApplicationEditor: 'apply/:opportunityId',
+    },
+  },
 };
 
-const WEB_APP_URL = __DEV__
-  ? 'http://localhost:5173'
-  : 'https://qempire-funding-pilot.vercel.app';
+const customDarkTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: '#0f172a',
+    card: '#1e293b',
+    text: '#f8fafc',
+    border: '#334155',
+    primary: '#3b82f6',
+    notification: '#3b82f6',
+  },
+};
 
-export default function App() {
-  const webViewRef = useRef<WebView>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [showSubscription, setShowSubscription] = useState(false);
-  const { tier } = useSubscriptionStore();
+function HomeStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+      <Stack.Screen name="HomeMain" component={HomeScreen} />
+      <Stack.Screen name="FundingDetail" component={FundingDetailScreen} />
+      <Stack.Screen name="ApplicationEditor" component={ApplicationEditorScreen} />
+      <Stack.Screen name="Subscription" component={SubscriptionScreen} />
+    </Stack.Navigator>
+  );
+}
 
-  const { scheduleLocalNotification } = useNotifications();
-  const { requestSubscription } = useIAP();
+function PortfolioStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+      <Stack.Screen name="PortfolioMain" component={PortfolioScreen} />
+      <Stack.Screen name="FundingDetail" component={FundingDetailScreen} />
+      <Stack.Screen name="ApplicationEditor" component={ApplicationEditorScreen} />
+      <Stack.Screen name="Subscription" component={SubscriptionScreen} />
+    </Stack.Navigator>
+  );
+}
 
-  // Initialize AdMob
-  useEffect(() => {
-    if (tier === 'free') {
-      MobileAds().initialize().catch(console.warn);
-    }
-  }, [tier]);
+function AIStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+      <Stack.Screen name="AIMain" component={AIScreen} />
+      <Stack.Screen name="Subscription" component={SubscriptionScreen} />
+    </Stack.Navigator>
+  );
+}
 
-  // Handle deep links
-  useEffect(() => {
-    const subscription = Linking.addEventListener('url', (event) => {
-      const { url } = event;
-      if (url && webViewRef.current) {
-        // Navigate WebView to deep link path
-        const path = url.replace('qempire-funding://', '/');
-        webViewRef.current.injectJavaScript(`
-          window.history.pushState(null, null, '${path}');
-          window.dispatchEvent(new PopStateEvent('popstate'));
-        `);
-      }
-    });
+function InsightsStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+      <Stack.Screen name="InsightsMain" component={InsightsScreen} />
+      <Stack.Screen name="Subscription" component={SubscriptionScreen} />
+    </Stack.Navigator>
+  );
+}
 
-    // Handle initial URL
-    Linking.getInitialURL().then((url) => {
-      if (url && webViewRef.current) {
-        const path = url.replace('qempire-funding://', '/');
-        webViewRef.current.injectJavaScript(`
-          window.history.pushState(null, null, '${path}');
-          window.dispatchEvent(new PopStateEvent('popstate'));
-        `);
-      }
-    });
+function AnalyticsStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+      <Stack.Screen name="AnalyticsMain" component={AnalyticsScreen} />
+      <Stack.Screen name="Subscription" component={SubscriptionScreen} />
+    </Stack.Navigator>
+  );
+}
 
-    return () => subscription.remove();
-  }, []);
+function SettingsStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+      <Stack.Screen name="SettingsMain" component={SettingsScreen} />
+      <Stack.Screen name="Profile" component={ProfileScreen} />
+      <Stack.Screen name="Subscription" component={SubscriptionScreen} />
+      <Stack.Screen name="Notifications" component={NotificationsScreen} />
+      <Stack.Screen name="Analytics" component={AnalyticsScreen} />
+      <Stack.Screen name="WebView" component={WebViewScreen} />
+    </Stack.Navigator>
+  );
+}
 
-  // Handle push notification taps
-  useEffect(() => {
-    const subscription = Notifications.addNotificationResponseReceivedListener(
-      (response) => {
-        const data = response.notification.request.content.data;
-        if (data?.url && webViewRef.current) {
-          webViewRef.current.injectJavaScript(`
-            window.location.href = '${data.url}';
-          `);
-        }
-      }
-    );
+function TabBarIcon({ focused, icon, label }: { focused: boolean; icon: string; label: string }) {
+  return (
+    <View style={styles.tabItem}>
+      <Ionicons name={icon as any} size={22} color={focused ? '#3b82f6' : '#64748b'} />
+      <Text style={[styles.tabLabel, focused && styles.tabLabelFocused]}>{label}</Text>
+      {label === 'More' && <SettingsBadge />}
+    </View>
+  );
+}
 
-    return () => subscription.remove();
-  }, []);
+function SettingsBadge() {
+  const { unreadCount } = useNotificationStore();
+  if (unreadCount === 0) return null;
+  return (
+    <View style={styles.badge}>
+      <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+    </View>
+  );
+}
 
-  // Post native capabilities to WebView
-  const handleWebViewMessage = (event: any) => {
-    try {
-      const message = JSON.parse(event.nativeEvent.data);
-      switch (message.type) {
-        case 'REQUEST_SUBSCRIPTION':
-          setShowSubscription(true);
-          break;
-        case 'SCHEDULE_NOTIFICATION':
-          scheduleLocalNotification(
-            message.title,
-            message.body,
-            message.data,
-            message.delaySeconds
-          );
-          break;
-        case 'GET_TIER':
-          webViewRef.current?.injectJavaScript(`
-            window.postMessage(JSON.stringify({ type: 'TIER_RESPONSE', tier: '${tier}' }), '*');
-          `);
-          break;
-      }
-    } catch (e) {
-      console.warn('WebView message parse error:', e);
-    }
-  };
-
-  const injectedJavaScript = `
-    window.__NATIVE_BRIDGE__ = {
-      tier: '${tier}',
-      platform: '${Platform.OS}',
-      version: '${Constants.expoConfig?.version || '1.0.0'}',
-      requestSubscription: () => {
-        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'REQUEST_SUBSCRIPTION' }));
-      },
-      scheduleNotification: (title, body, data, delaySeconds) => {
-        window.ReactNativeWebView.postMessage(JSON.stringify({
-          type: 'SCHEDULE_NOTIFICATION',
-          title,
-          body,
-          data,
-          delaySeconds
-        }));
-      },
-      getTier: () => {
-        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'GET_TIER' }));
-        return new Promise((resolve) => {
-          const handler = (event) => {
-            const msg = JSON.parse(event.data);
-            if (msg.type === 'TIER_RESPONSE') {
-              window.removeEventListener('message', handler);
-              resolve(msg.tier);
-            }
-          };
-          window.addEventListener('message', handler);
-        });
-      }
-    };
-    true;
-  `;
-
-  const handleReload = () => {
-    setError(null);
-    setLoading(true);
-    webViewRef.current?.reload();
-  };
-
-  if (showSubscription) {
-    return (
-      <SubscriptionScreen
-        onClose={() => setShowSubscription(false)}
-        onSubscribe={async (sku) => {
-          try {
-            await requestSubscription(sku);
-            setShowSubscription(false);
-            Alert.alert('Success', 'Subscription activated!');
-          } catch (err) {
-            Alert.alert('Error', 'Subscription failed. Please try again.');
-          }
+function MainTabs() {
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarStyle: styles.tabBar,
+        tabBarShowLabel: false,
+      }}
+    >
+      <Tab.Screen
+        name="Home"
+        component={HomeStack}
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <TabBarIcon focused={focused} icon={focused ? 'home' : 'home-outline'} label="Home" />
+          ),
         }}
       />
-    );
-  }
-
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="#0f172a"
+      <Tab.Screen
+        name="Portfolio"
+        component={PortfolioStack}
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <TabBarIcon focused={focused} icon={focused ? 'briefcase' : 'briefcase-outline'} label="Portfolio" />
+          ),
+        }}
       />
-      <View style={styles.webviewContainer}>
-        <WebView
-          ref={webViewRef}
-          source={{ uri: WEB_APP_URL }}
-          style={styles.webview}
-          onLoadStart={() => setLoading(true)}
-          onLoadEnd={() => setLoading(false)}
-          onError={(syntheticEvent) => {
-            const { nativeEvent } = syntheticEvent;
-            setError(nativeEvent.description || 'Failed to load');
-            setLoading(false);
-          }}
-          onMessage={handleWebViewMessage}
-          injectedJavaScript={injectedJavaScript}
-          javaScriptEnabled={true}
-          domStorageEnabled={true}
-          cacheEnabled={true}
-          pullToRefreshEnabled={true}
-          allowsBackForwardNavigationGestures={true}
-          startInLoadingState={true}
-          renderError={(errorName) => (
-            <View style={styles.errorContainer}>
-              <Text style={styles.errorText}>Failed to load</Text>
-              <Text style={styles.errorSubtext}>{errorName}</Text>
-              <TouchableOpacity style={styles.retryButton} onPress={handleReload}>
-                <Text style={styles.retryButtonText}>Retry</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        />
-        {loading && (
-          <View style={styles.loadingOverlay}>
-            <ActivityIndicator size="large" color="#3b82f6" />
-          </View>
-        )}
-      </View>
-      {tier === 'free' && Platform.OS !== 'web' && (
-        <AdBanner
-          unitId={
-            Platform.OS === 'ios'
-              ? AD_UNIT_IDS.ios
-              : AD_UNIT_IDS.android
-          }
-        />
-      )}
-    </SafeAreaView>
+      <Tab.Screen
+        name="AI"
+        component={AIStack}
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <TabBarIcon focused={focused} icon={focused ? 'sparkles' : 'sparkles-outline'} label="AI" />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Insights"
+        component={InsightsStack}
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <TabBarIcon focused={focused} icon={focused ? 'bulb' : 'bulb-outline'} label="Insights" />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="More"
+        component={SettingsStack}
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <TabBarIcon focused={focused} icon={focused ? 'grid' : 'grid-outline'} label="More" />
+          ),
+        }}
+      />
+    </Tab.Navigator>
+  );
+}
+
+export default function App() {
+  return (
+    <NavigationContainer linking={linking} theme={customDarkTheme}>
+      <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+        <Stack.Screen name="Main" component={MainTabs} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} />
+        <Stack.Screen name="Profile" component={ProfileScreen} />
+        <Stack.Screen name="Subscription" component={SubscriptionScreen} />
+        <Stack.Screen name="FundingDetail" component={FundingDetailScreen} />
+        <Stack.Screen name="ApplicationEditor" component={ApplicationEditorScreen} />
+        <Stack.Screen name="Analytics" component={AnalyticsScreen} />
+        <Stack.Screen name="WebView" component={WebViewScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0f172a',
+  tabBar: {
+    backgroundColor: '#1e293b',
+    borderTopWidth: 1,
+    borderTopColor: '#334155',
+    height: 64,
+    paddingBottom: 4,
   },
-  webviewContainer: {
-    flex: 1,
+  tabItem: {
+    alignItems: 'center',
+    justifyContent: 'center',
     position: 'relative',
   },
-  webview: {
-    flex: 1,
-    backgroundColor: '#0f172a',
+  tabLabel: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 2,
+    fontWeight: '500',
   },
-  loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#0f172a',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#0f172a',
-    padding: 24,
-  },
-  errorText: {
-    color: '#f87171',
-    fontSize: 18,
+  tabLabelFocused: {
+    color: '#3b82f6',
     fontWeight: '600',
-    marginBottom: 8,
   },
-  errorSubtext: {
-    color: '#94a3b8',
-    fontSize: 14,
-    marginBottom: 16,
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -8,
+    backgroundColor: '#ef4444',
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
   },
-  retryButton: {
-    backgroundColor: '#3b82f6',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 8,
-  },
-  retryButtonText: {
+  badgeText: {
     color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
   },
 });

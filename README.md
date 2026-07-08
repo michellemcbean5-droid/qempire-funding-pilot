@@ -81,6 +81,14 @@ The dev server runs the Vite frontend + Express backend simultaneously. Open [ht
 | `pnpm test` | Run all Vitest tests |
 | `pnpm format` | Format code with Prettier |
 | `pnpm db:push` | Generate and run Drizzle migrations |
+| `pnpm mobile:start` | Start Expo mobile dev server |
+| `pnpm mobile:android` | Run on Android |
+| `pnpm mobile:ios` | Run on iOS |
+| `pnpm mobile:build:dev` | Build development client via EAS |
+| `pnpm mobile:build:preview` | Build preview (internal distribution) |
+| `pnpm mobile:build:prod` | Build production (store submission) |
+| `pnpm mobile:submit:ios` | Submit iOS build to App Store |
+| `pnpm mobile:submit:android` | Submit Android build to Play Store |
 
 ---
 
@@ -104,17 +112,75 @@ qempire-funding-pilot/
 │   ├── db.ts              # Database query helpers
 │   ├── routers.ts         # tRPC router definitions
 │   └── *.test.ts          # Vitest unit tests
+├── mobile/                # React Native / Expo mobile app
+│   ├── src/
+│   │   ├── screens/       # 11 full-featured screens
+│   │   ├── components/    # Reusable UI components
+│   │   ├── hooks/         # Custom React hooks
+│   │   ├── store/         # Zustand state stores
+│   │   ├── services/      # AI + monetization services
+│   │   └── navigation/    # React Navigation setup
+│   ├── App.tsx            # Main entry with navigation
+│   ├── app.json           # Expo configuration
+│   ├── eas.json           # EAS Build profiles
+│   └── package.json       # Mobile-only dependencies
 ├── drizzle/               # Database schema & migrations
 │   ├── schema.ts          # Drizzle table definitions
 │   └── *.sql              # Migration files
 ├── shared/                # Shared types & constants
 │   ├── types.ts           # TypeScript type exports
 │   └── const.ts           # Shared constants
-├── tests/                 # Test utilities & fixtures
 ├── docs/                  # Documentation
+│   ├── architecture.md    # System architecture
+│   ├── getting-started.md # Developer setup guide
+│   ├── deployment.md      # Production deployment
+│   ├── competitor-analysis.md # Market analysis
+│   ├── user-simulation.md # UX persona testing
+│   ├── api-reference.md   # API documentation
+│   ├── monetization.md    # Tier system & pricing
+│   └── store-deployment.md # Store submission guide
+├── tests/                 # Test utilities & fixtures
 ├── patches/               # pnpm package patches
 └── references/            # External API reference docs
 ```
+
+---
+
+## Mobile App
+
+The mobile app is a full-featured React Native application built with Expo SDK 52.
+
+### Mobile Features
+
+- **11 Screens**: Home, Funding Detail, Portfolio, AI Assistant, Insights, Analytics, Notifications, Profile, Settings, Subscription, Application Editor, Web View
+- **React Navigation**: Bottom tabs + stack navigators with deep linking
+- **Zustand State Management**: 7 persistent stores with MMKV encryption
+- **AI Integration**: HuggingFace Inference API + local AI fallback (offline)
+- **Monetization**: 4-tier subscription system with AdMob, RevenueCat, IAP, promo codes, referrals
+- **Push Notifications**: expo-notifications with deadline reminders
+- **Offline Support**: Full offline capability with MMKV caching
+- **Error Boundaries**: Crash recovery with retry + support access
+- **Skeleton Loaders**: Shimmer animations for loading states
+- **Analytics**: Local-first analytics with optional PostHog/Plausible export
+
+### Mobile Quick Start
+
+```bash
+cd mobile
+pnpm install
+
+# Start Expo Go (limited features)
+pnpm start
+
+# Build development client (full native features)
+pnpm build:dev
+
+# Run on simulator (after dev build)
+pnpm ios
+pnpm android
+```
+
+See [mobile/README.md](mobile/README.md) for full mobile documentation.
 
 ---
 
@@ -129,17 +195,20 @@ See [`.env.example`](.env.example) for the full list. Key variables:
 | `VITE_APP_ID` | Yes | Application ID for Manus OAuth |
 | `OAUTH_SERVER_URL` | Yes | Manus OAuth server URL |
 | `OWNER_OPEN_ID` | Yes | Admin user OpenID |
-| `BUILT_IN_FORGE_API_URL` | Yes | LLM API endpoint |
+| `BUILT_IN_FORGE_API_URL` | Yes | LLM API endpoint URL |
 | `BUILT_IN_FORGE_API_KEY` | Yes | LLM API key |
-| `NODE_ENV` | No | `development` or `production` |
+| `EXPO_PUBLIC_HF_API_KEY` | No | HuggingFace API key (for mobile AI) |
 
 ---
 
 ## Testing
 
 ```bash
-# Run all tests
+# Run web tests
 pnpm test
+
+# Run mobile tests
+cd mobile && pnpm test
 
 # Run with watch mode
 pnpm vitest
@@ -154,7 +223,7 @@ Tests use Vitest with `environment: "node"`. All tRPC routers and AI functions a
 
 ## Deployment
 
-### Build
+### Web Deployment
 
 ```bash
 pnpm build
@@ -164,26 +233,18 @@ This produces:
 - `dist/public/` — Vite-built frontend assets
 - `dist/index.js` — Bundled server entry point
 
-### Production Start
+### Mobile Deployment
 
 ```bash
-NODE_ENV=production pnpm start
+# Build production
+pnpm mobile:build:prod
+
+# Submit to stores
+pnpm mobile:submit:ios
+pnpm mobile:submit:android
 ```
 
-### Docker (example)
-
-```dockerfile
-FROM node:20-slim
-RUN npm install -g pnpm@10.4.1
-WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
-COPY . .
-RUN pnpm build
-ENV NODE_ENV=production
-EXPOSE 3000
-CMD ["node", "dist/index.js"]
-```
+See [docs/store-deployment.md](docs/store-deployment.md) for detailed submission guides.
 
 ---
 
