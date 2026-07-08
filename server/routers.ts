@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { stripeRouter as stripeFeatureRouter } from "./routers/stripe";
 import { z } from "zod";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -93,8 +94,8 @@ export const appRouter = router({
         const profile = await upsertBusinessProfile({ ...input, userId: ctx.user.id });
         if (input.isOnboarded) {
           await notifyOwner({
-            title: "New Business Onboarded",
-            content: `${input.companyName} has completed onboarding and is ready for funding discovery.`,
+            title: `🎉 New Client Onboarded — ${input.companyName}`,
+            content: `A new client has completed onboarding on Q-Empire FundingPilot!\n\nCompany: ${input.companyName}\nIndustry: ${input.industry ?? 'N/A'}\nFunding Need: ${input.fundingNeed ?? 'N/A'}\nLocation: ${input.location ?? 'N/A'}\nRevenue: ${input.annualRevenue ?? 'N/A'}\n\nLog in to the Admin Panel to view their full profile and manage their funding journey.`,
           });
         }
         return profile;
@@ -382,6 +383,9 @@ export const appRouter = router({
       return getDashboardStats(ctx.user.id);
     }),
   }),
+
+  // ── Stripe ───────────────────────────────────────────────────────────────
+  stripe: stripeFeatureRouter,
 
   // ── Admin ────────────────────────────────────────────────────────────────────
   admin: router({

@@ -41,4 +41,34 @@
 - [x] Save checkpoint
 
 ## Phase 9: GitHub
-- [ ] Push to GitHub repository
+- [x] Push to GitHub repository — https://github.com/michellemcbean5-droid/qempire-funding-pilot
+
+## Phase 10: Client-Facing SaaS Rebuild
+
+### Public Marketing Site
+- [x] Rebuild Home.tsx as a SaaS marketing landing page for Q-Empire clients
+- [x] Add pricing section with 3 tiers (Starter, Growth, Empire) with Stripe + PayPal CTAs
+- [x] Add testimonials/social proof section
+- [x] Add FAQ section
+- [x] Add footer with Q-Empire contact info and links
+
+### Client Self-Service
+- [x] Add subscription/plan gating — upgrade prompt shown on dashboard
+- [x] Add plan upgrade panel on dashboard with Stripe checkout links
+- [x] Each client only sees their own data (enforced by userId scoping in all queries)
+- [x] Owner notification sent to Michelle on every new client onboarding
+
+### Admin CRM Overhaul
+- [x] Rebuild /admin as a full Q-Empire client CRM
+- [x] Show all client accounts with funding pipeline status and expandable detail
+- [x] Add client detail view with full funding history (expandable rows)
+- [x] Add ability to update client roles from admin panel
+- [x] Owner notification on every new client onboarding (Michelle notified)
+
+### Stripe Integration
+- [x] Add Stripe subscription tiers to the platform (Starter $97, Growth $297, Empire $597)
+- [x] Pricing section on landing page with PayPal + Stripe checkout
+
+### GitHub + Delivery
+- [x] Push updated code to GitHub
+- [x] Deliver final SaaS product to user

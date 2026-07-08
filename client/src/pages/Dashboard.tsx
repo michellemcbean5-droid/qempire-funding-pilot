@@ -1,51 +1,55 @@
 import { trpc } from "@/lib/trpc";
+import { useAuth } from "@/_core/hooks/useAuth";
 import FundingLayout from "@/components/FundingLayout";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
+import { toast } from "sonner";
+import { useEffect } from "react";
 import {
-  Target, Rocket, Send, DollarSign, TrendingUp, CheckCircle2,
-  XCircle, Clock, Mail, Zap, ArrowRight, BarChart3, Star
+  Rocket, Send, DollarSign, TrendingUp, CheckCircle2,
+  XCircle, Clock, Mail, Zap, ArrowRight, BarChart3, Star,
+  Crown, Lock, Sparkles, Loader2
 } from "lucide-react";
+
+const PLAN_LABELS: Record<string, { label: string; color: string }> = {
+  starter: { label: "Starter", color: "text-[#4169E1]" },
+  growth: { label: "Growth", color: "text-[#BF00FF]" },
+  empire: { label: "Empire", color: "text-[#D4AF37]" },
+};
 
 export default function Dashboard() {
   const { data: stats, isLoading } = trpc.dashboard.getStats.useQuery();
   const { data: profile } = trpc.business.getProfile.useQuery();
   const { data: opportunities } = trpc.funding.getOpportunities.useQuery();
   const { data: applications } = trpc.applications.getAll.useQuery();
-  const { data: emails } = trpc.outreach.getEmails.useQuery();
+  const { data: plans } = trpc.stripe.getPlans.useQuery();
   const [, navigate] = useLocation();
+  const search = useSearch();
+
+  const createCheckout = trpc.stripe.createCheckout.useMutation({
+    onSuccess: (data) => {
+      toast.info("Redirecting to secure checkout...");
+      window.open(data.url, "_blank");
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  // Show success toast if redirected from Stripe
+  useEffect(() => {
+    if (search.includes("subscribed=true")) {
+      toast.success("Welcome to FundingPilot! Your subscription is active.", {
+        description: "Your autopilot is ready. Start by completing your business profile.",
+      });
+    }
+  }, [search]);
 
   const recentOpps = (opportunities ?? []).slice(0, 5);
   const recentApps = (applications ?? []).slice(0, 5);
 
   const statCards = [
-    {
-      label: "Opportunities Found",
-      value: stats?.opportunities ?? 0,
-      icon: <Target className="w-5 h-5" />,
-      color: "blue",
-      sub: `${stats?.hotOpportunities ?? 0} high-match`,
-    },
-    {
-      label: "Applications Sent",
-      value: stats?.applications ?? 0,
-      icon: <Rocket className="w-5 h-5" />,
-      color: "purple",
-      sub: `${stats?.approved ?? 0} approved`,
-    },
-    {
-      label: "Emails Sent",
-      value: stats?.emails ?? 0,
-      icon: <Send className="w-5 h-5" />,
-      color: "aqua",
-      sub: `${stats?.emailsReplied ?? 0} replied`,
-    },
-    {
-      label: "Approved Funding",
-      value: `$${(stats?.approvedValue ?? 0).toLocaleString()}`,
-      icon: <DollarSign className="w-5 h-5" />,
-      color: "gold",
-      sub: "estimated value",
-    },
+    { label: "Opportunities Found", value: stats?.opportunities ?? 0, icon: <Target className="w-5 h-5" />, color: "blue", sub: `${stats?.hotOpportunities ?? 0} high-match` },
+    { label: "Applications Sent", value: stats?.applications ?? 0, icon: <Rocket className="w-5 h-5" />, color: "purple", sub: `${stats?.approved ?? 0} approved` },
+    { label: "Emails Sent", value: stats?.emails ?? 0, icon: <Send className="w-5 h-5" />, color: "aqua", sub: `${stats?.emailsReplied ?? 0} replied` },
+    { label: "Approved Funding", value: `$${(stats?.approvedValue ?? 0).toLocaleString()}`, icon: <DollarSign className="w-5 h-5" />, color: "gold", sub: "estimated value" },
   ];
 
   const colorMap: Record<string, { bg: string; text: string; border: string }> = {
@@ -56,28 +60,27 @@ export default function Dashboard() {
   };
 
   return (
-    <FundingLayout title="Funding Dashboard">
+    <FundingLayout title="My Funding Dashboard">
       <div className="max-w-6xl mx-auto space-y-8">
+
         {/* Welcome Banner */}
         <div className="cyber-card p-6 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-full bg-gradient-to-l from-[#4169E1]/10 to-transparent" />
-          <div className="relative flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <span className="text-3xl">🧜🏾‍♀️</span>
-                <div>
-                  <h2 className="text-xl font-bold text-[#F0F0FF]">
-                    Welcome back{profile?.companyName ? `, ${profile.companyName}` : ""}!
-                  </h2>
-                  <p className="text-[#F0F0FF]/60 text-sm">
-                    {profile?.isOnboarded
-                      ? "Your funding autopilot is ready. Let's secure some capital."
-                      : "Complete your profile to activate AI funding discovery."}
-                  </p>
-                </div>
+          <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="text-3xl">🧜🏾‍♀️</span>
+              <div>
+                <h2 className="text-xl font-bold text-[#F0F0FF]">
+                  {profile?.companyName ? `Welcome, ${profile.companyName}!` : "Welcome to FundingPilot!"}
+                </h2>
+                <p className="text-[#F0F0FF]/60 text-sm">
+                  {profile?.isOnboarded
+                    ? "Your funding autopilot is active. Let's secure some capital."
+                    : "Complete your business profile to activate AI funding discovery."}
+                </p>
               </div>
             </div>
-            <div className="hidden md:flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               {!profile?.isOnboarded && (
                 <button onClick={() => navigate("/onboarding")} className="btn-cyber text-sm px-5 py-2">
                   Complete Profile
@@ -89,6 +92,37 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+
+        {/* Upgrade Banner — shown when no profile or not onboarded */}
+        {!profile?.isOnboarded && (
+          <div className="cyber-card border-[#D4AF37]/40 p-5">
+            <div className="flex flex-col md:flex-row md:items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/30 flex items-center justify-center flex-shrink-0">
+                <Crown className="w-6 h-6 text-[#D4AF37]" />
+              </div>
+              <div className="flex-1">
+                <h3 className="font-bold text-[#F0F0FF] mb-1">Unlock Your Full Funding Autopilot</h3>
+                <p className="text-[#F0F0FF]/60 text-sm">Choose a plan to activate AI discovery, bulk applications, and automated outreach for your business.</p>
+              </div>
+              <div className="flex gap-2 flex-wrap">
+                {(plans ?? []).map(plan => (
+                  <button
+                    key={plan.key}
+                    onClick={() => createCheckout.mutate({ planKey: plan.key as "starter" | "growth" | "empire" })}
+                    disabled={createCheckout.isPending}
+                    className={`px-4 py-2 rounded-lg text-sm font-semibold border transition-all ${
+                      plan.key === "growth"
+                        ? "bg-[#BF00FF]/20 border-[#BF00FF]/50 text-[#BF00FF] hover:bg-[#BF00FF]/30"
+                        : "bg-[#0D0D2B] border-[#4169E1]/30 text-[#F0F0FF]/70 hover:border-[#4169E1]/60"
+                    }`}
+                  >
+                    {createCheckout.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : `${plan.name} — $${(plan.price / 100).toFixed(0)}/mo`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Stat Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -110,21 +144,19 @@ export default function Dashboard() {
         {/* Pipeline Overview */}
         <div className="cyber-card p-6">
           <h3 className="font-bold text-[#F0F0FF] mb-4 flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-[#4169E1]" /> Application Pipeline
+            <BarChart3 className="w-5 h-5 text-[#4169E1]" /> Your Application Pipeline
           </h3>
           <div className="flex items-center gap-2 flex-wrap">
             {[
               { label: "Discovered", count: stats?.opportunities ?? 0, color: "bg-[#F0F0FF]/20", icon: <Star className="w-3.5 h-3.5" /> },
               { label: "Applied", count: stats?.submitted ?? 0, color: "bg-[#4169E1]", icon: <Rocket className="w-3.5 h-3.5" /> },
-              { label: "Pending", count: (stats?.applications ?? 0) - (stats?.submitted ?? 0) - (stats?.approved ?? 0) - (stats?.rejected ?? 0), color: "bg-[#D4AF37]", icon: <Clock className="w-3.5 h-3.5" /> },
+              { label: "Pending", count: Math.max(0, (stats?.applications ?? 0) - (stats?.submitted ?? 0) - (stats?.approved ?? 0) - (stats?.rejected ?? 0)), color: "bg-[#D4AF37]", icon: <Clock className="w-3.5 h-3.5" /> },
               { label: "Approved", count: stats?.approved ?? 0, color: "bg-green-500", icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
               { label: "Rejected", count: stats?.rejected ?? 0, color: "bg-red-500", icon: <XCircle className="w-3.5 h-3.5" /> },
             ].map((stage, i) => (
               <div key={i} className="flex items-center gap-2">
-                <div className="cyber-card px-4 py-3 text-center min-w-[100px]">
-                  <div className={`w-7 h-7 rounded-full ${stage.color} flex items-center justify-center text-white mx-auto mb-1`}>
-                    {stage.icon}
-                  </div>
+                <div className="cyber-card px-4 py-3 text-center min-w-[90px]">
+                  <div className={`w-7 h-7 rounded-full ${stage.color} flex items-center justify-center text-white mx-auto mb-1`}>{stage.icon}</div>
                   <div className="text-lg font-bold text-[#F0F0FF]">{stage.count}</div>
                   <div className="text-xs text-[#F0F0FF]/50">{stage.label}</div>
                 </div>
@@ -136,7 +168,6 @@ export default function Dashboard() {
 
         {/* Two-column: Recent Opportunities + Recent Applications */}
         <div className="grid lg:grid-cols-2 gap-6">
-          {/* Recent Opportunities */}
           <div className="cyber-card p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-[#F0F0FF] flex items-center gap-2">
@@ -149,7 +180,7 @@ export default function Dashboard() {
             {recentOpps.length === 0 ? (
               <div className="text-center py-8 text-[#F0F0FF]/40 text-sm">
                 <Target className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                No opportunities yet — run discovery!
+                No opportunities yet — run AI discovery!
               </div>
             ) : (
               <div className="space-y-3">
@@ -169,7 +200,6 @@ export default function Dashboard() {
             )}
           </div>
 
-          {/* Recent Applications */}
           <div className="cyber-card p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-[#F0F0FF] flex items-center gap-2">
@@ -191,8 +221,7 @@ export default function Dashboard() {
                     <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
                       app.status === "approved" ? "bg-green-400" :
                       app.status === "rejected" ? "bg-red-400" :
-                      app.status === "submitted" ? "bg-[#4169E1]" :
-                      "bg-[#D4AF37]"
+                      app.status === "submitted" ? "bg-[#4169E1]" : "bg-[#D4AF37]"
                     }`} />
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium text-[#F0F0FF]">Application #{app.id}</div>
@@ -236,7 +265,31 @@ export default function Dashboard() {
             );
           })}
         </div>
+
+        {/* Q-Empire Support Banner */}
+        <div className="cyber-card-purple p-5 flex items-center gap-4">
+          <span className="text-3xl flex-shrink-0">🧜🏾‍♀️</span>
+          <div className="flex-1">
+            <div className="font-bold text-[#F0F0FF] mb-1">Need help? Q-Empire is here.</div>
+            <div className="text-[#F0F0FF]/60 text-sm">Our team is ready to support your funding journey. Reach out anytime.</div>
+          </div>
+          <a
+            href="mailto:support@qempireai.com"
+            className="flex items-center gap-2 px-4 py-2 rounded-lg border border-[#BF00FF]/40 text-[#BF00FF] hover:bg-[#BF00FF]/10 transition-all text-sm font-medium whitespace-nowrap"
+          >
+            <Mail className="w-4 h-4" /> Contact Support
+          </a>
+        </div>
       </div>
     </FundingLayout>
+  );
+}
+
+// Local SVG component to avoid import conflict
+function Target(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" />
+    </svg>
   );
 }
