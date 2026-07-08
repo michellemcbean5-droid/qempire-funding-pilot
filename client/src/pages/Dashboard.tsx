@@ -1,0 +1,242 @@
+import { trpc } from "@/lib/trpc";
+import FundingLayout from "@/components/FundingLayout";
+import { useLocation } from "wouter";
+import {
+  Target, Rocket, Send, DollarSign, TrendingUp, CheckCircle2,
+  XCircle, Clock, Mail, Zap, ArrowRight, BarChart3, Star
+} from "lucide-react";
+
+export default function Dashboard() {
+  const { data: stats, isLoading } = trpc.dashboard.getStats.useQuery();
+  const { data: profile } = trpc.business.getProfile.useQuery();
+  const { data: opportunities } = trpc.funding.getOpportunities.useQuery();
+  const { data: applications } = trpc.applications.getAll.useQuery();
+  const { data: emails } = trpc.outreach.getEmails.useQuery();
+  const [, navigate] = useLocation();
+
+  const recentOpps = (opportunities ?? []).slice(0, 5);
+  const recentApps = (applications ?? []).slice(0, 5);
+
+  const statCards = [
+    {
+      label: "Opportunities Found",
+      value: stats?.opportunities ?? 0,
+      icon: <Target className="w-5 h-5" />,
+      color: "blue",
+      sub: `${stats?.hotOpportunities ?? 0} high-match`,
+    },
+    {
+      label: "Applications Sent",
+      value: stats?.applications ?? 0,
+      icon: <Rocket className="w-5 h-5" />,
+      color: "purple",
+      sub: `${stats?.approved ?? 0} approved`,
+    },
+    {
+      label: "Emails Sent",
+      value: stats?.emails ?? 0,
+      icon: <Send className="w-5 h-5" />,
+      color: "aqua",
+      sub: `${stats?.emailsReplied ?? 0} replied`,
+    },
+    {
+      label: "Approved Funding",
+      value: `$${(stats?.approvedValue ?? 0).toLocaleString()}`,
+      icon: <DollarSign className="w-5 h-5" />,
+      color: "gold",
+      sub: "estimated value",
+    },
+  ];
+
+  const colorMap: Record<string, { bg: string; text: string; border: string }> = {
+    blue: { bg: "bg-[#4169E1]/20", text: "text-[#4169E1]", border: "border-[#4169E1]/30" },
+    purple: { bg: "bg-[#BF00FF]/20", text: "text-[#BF00FF]", border: "border-[#BF00FF]/30" },
+    aqua: { bg: "bg-[#00FFFF]/20", text: "text-[#00FFFF]", border: "border-[#00FFFF]/30" },
+    gold: { bg: "bg-[#D4AF37]/20", text: "text-[#D4AF37]", border: "border-[#D4AF37]/30" },
+  };
+
+  return (
+    <FundingLayout title="Funding Dashboard">
+      <div className="max-w-6xl mx-auto space-y-8">
+        {/* Welcome Banner */}
+        <div className="cyber-card p-6 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-64 h-full bg-gradient-to-l from-[#4169E1]/10 to-transparent" />
+          <div className="relative flex items-center justify-between">
+            <div>
+              <div className="flex items-center gap-3 mb-2">
+                <span className="text-3xl">🧜🏾‍♀️</span>
+                <div>
+                  <h2 className="text-xl font-bold text-[#F0F0FF]">
+                    Welcome back{profile?.companyName ? `, ${profile.companyName}` : ""}!
+                  </h2>
+                  <p className="text-[#F0F0FF]/60 text-sm">
+                    {profile?.isOnboarded
+                      ? "Your funding autopilot is ready. Let's secure some capital."
+                      : "Complete your profile to activate AI funding discovery."}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="hidden md:flex items-center gap-3">
+              {!profile?.isOnboarded && (
+                <button onClick={() => navigate("/onboarding")} className="btn-cyber text-sm px-5 py-2">
+                  Complete Profile
+                </button>
+              )}
+              <button onClick={() => navigate("/discover")} className="btn-aqua text-sm px-5 py-2 flex items-center gap-2">
+                <Zap className="w-4 h-4" /> Discover Funding
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Stat Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {statCards.map((card, i) => {
+            const c = colorMap[card.color];
+            return (
+              <div key={i} className={`stat-card animate-fade-in-up stagger-${i + 1}`}>
+                <div className={`w-10 h-10 rounded-xl ${c.bg} border ${c.border} flex items-center justify-center ${c.text} mb-3`}>
+                  {card.icon}
+                </div>
+                <div className="text-2xl font-extrabold text-[#F0F0FF] mb-0.5">{isLoading ? "—" : card.value}</div>
+                <div className="text-xs text-[#F0F0FF]/60 font-medium">{card.label}</div>
+                <div className="text-xs text-[#F0F0FF]/40 mt-1">{card.sub}</div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Pipeline Overview */}
+        <div className="cyber-card p-6">
+          <h3 className="font-bold text-[#F0F0FF] mb-4 flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-[#4169E1]" /> Application Pipeline
+          </h3>
+          <div className="flex items-center gap-2 flex-wrap">
+            {[
+              { label: "Discovered", count: stats?.opportunities ?? 0, color: "bg-[#F0F0FF]/20", icon: <Star className="w-3.5 h-3.5" /> },
+              { label: "Applied", count: stats?.submitted ?? 0, color: "bg-[#4169E1]", icon: <Rocket className="w-3.5 h-3.5" /> },
+              { label: "Pending", count: (stats?.applications ?? 0) - (stats?.submitted ?? 0) - (stats?.approved ?? 0) - (stats?.rejected ?? 0), color: "bg-[#D4AF37]", icon: <Clock className="w-3.5 h-3.5" /> },
+              { label: "Approved", count: stats?.approved ?? 0, color: "bg-green-500", icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
+              { label: "Rejected", count: stats?.rejected ?? 0, color: "bg-red-500", icon: <XCircle className="w-3.5 h-3.5" /> },
+            ].map((stage, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <div className="cyber-card px-4 py-3 text-center min-w-[100px]">
+                  <div className={`w-7 h-7 rounded-full ${stage.color} flex items-center justify-center text-white mx-auto mb-1`}>
+                    {stage.icon}
+                  </div>
+                  <div className="text-lg font-bold text-[#F0F0FF]">{stage.count}</div>
+                  <div className="text-xs text-[#F0F0FF]/50">{stage.label}</div>
+                </div>
+                {i < 4 && <ArrowRight className="w-4 h-4 text-[#4169E1]/40 flex-shrink-0" />}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Two-column: Recent Opportunities + Recent Applications */}
+        <div className="grid lg:grid-cols-2 gap-6">
+          {/* Recent Opportunities */}
+          <div className="cyber-card p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-[#F0F0FF] flex items-center gap-2">
+                <Target className="w-4 h-4 text-[#4169E1]" /> Top Opportunities
+              </h3>
+              <button onClick={() => navigate("/discover")} className="text-xs text-[#00FFFF] hover:underline flex items-center gap-1">
+                View All <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+            {recentOpps.length === 0 ? (
+              <div className="text-center py-8 text-[#F0F0FF]/40 text-sm">
+                <Target className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                No opportunities yet — run discovery!
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {recentOpps.map(opp => (
+                  <div key={opp.id} className="flex items-center gap-3 p-3 rounded-lg bg-[#0A0A1A] border border-[#4169E1]/10">
+                    <div className="w-8 h-8 rounded-lg bg-[#4169E1]/20 flex items-center justify-center flex-shrink-0">
+                      <Target className="w-4 h-4 text-[#4169E1]" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium text-[#F0F0FF] truncate">{opp.name}</div>
+                      <div className="text-xs text-[#F0F0FF]/40">{opp.organization} · {opp.amount}</div>
+                    </div>
+                    <div className="text-xs font-bold text-green-400">{opp.matchScore}%</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Recent Applications */}
+          <div className="cyber-card p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-[#F0F0FF] flex items-center gap-2">
+                <Rocket className="w-4 h-4 text-[#BF00FF]" /> Recent Applications
+              </h3>
+              <button onClick={() => navigate("/applications")} className="text-xs text-[#00FFFF] hover:underline flex items-center gap-1">
+                View All <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+            {recentApps.length === 0 ? (
+              <div className="text-center py-8 text-[#F0F0FF]/40 text-sm">
+                <Rocket className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                No applications yet — use Bulk Apply!
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {recentApps.map(app => (
+                  <div key={app.id} className="flex items-center gap-3 p-3 rounded-lg bg-[#0A0A1A] border border-[#4169E1]/10">
+                    <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                      app.status === "approved" ? "bg-green-400" :
+                      app.status === "rejected" ? "bg-red-400" :
+                      app.status === "submitted" ? "bg-[#4169E1]" :
+                      "bg-[#D4AF37]"
+                    }`} />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium text-[#F0F0FF]">Application #{app.id}</div>
+                      <div className="text-xs text-[#F0F0FF]/40">
+                        {app.submittedAt ? new Date(app.submittedAt).toLocaleDateString() : "Draft"} · Est. ${parseFloat(String(app.estimatedValue ?? "0")).toLocaleString()}
+                      </div>
+                    </div>
+                    <span className={`text-xs px-2 py-0.5 rounded border ${
+                      app.status === "approved" ? "text-green-400 border-green-400/30 bg-green-400/10" :
+                      app.status === "rejected" ? "text-red-400 border-red-400/30 bg-red-400/10" :
+                      app.status === "submitted" ? "text-[#4169E1] border-[#4169E1]/30 bg-[#4169E1]/10" :
+                      "text-[#D4AF37] border-[#D4AF37]/30 bg-[#D4AF37]/10"
+                    }`}>{app.status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            { label: "Discover Funding", icon: <Target className="w-5 h-5" />, path: "/discover", color: "blue" },
+            { label: "Bulk Apply", icon: <Rocket className="w-5 h-5" />, path: "/applications", color: "purple" },
+            { label: "Send Outreach", icon: <Send className="w-5 h-5" />, path: "/outreach", color: "aqua" },
+            { label: "Follow-Ups", icon: <Mail className="w-5 h-5" />, path: "/followups", color: "gold" },
+          ].map((action, i) => {
+            const c = colorMap[action.color];
+            return (
+              <button
+                key={i}
+                onClick={() => navigate(action.path)}
+                className={`cyber-card p-4 flex flex-col items-center gap-2 text-center hover:scale-[1.02] transition-transform animate-fade-in-up stagger-${i + 1}`}
+              >
+                <div className={`w-10 h-10 rounded-xl ${c.bg} border ${c.border} flex items-center justify-center ${c.text}`}>
+                  {action.icon}
+                </div>
+                <span className="text-xs font-semibold text-[#F0F0FF]/80">{action.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </FundingLayout>
+  );
+}

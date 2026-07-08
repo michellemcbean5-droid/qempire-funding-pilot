@@ -1,17 +1,18 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import {
+  int,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  timestamp,
+  varchar,
+  boolean,
+  json,
+  decimal,
+} from "drizzle-orm/mysql-core";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
+// ─── Core Users ────────────────────────────────────────────────────────────────
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
@@ -25,4 +26,140 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+// ─── Business Profiles ─────────────────────────────────────────────────────────
+export const businessProfiles = mysqlTable("business_profiles", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  companyName: varchar("companyName", { length: 255 }).notNull(),
+  industry: varchar("industry", { length: 128 }),
+  businessType: varchar("businessType", { length: 128 }),
+  description: text("description"),
+  website: varchar("website", { length: 512 }),
+  yearFounded: int("yearFounded"),
+  employeeCount: varchar("employeeCount", { length: 64 }),
+  annualRevenue: varchar("annualRevenue", { length: 64 }),
+  location: varchar("location", { length: 255 }),
+  ein: varchar("ein", { length: 32 }),
+  fundingNeed: varchar("fundingNeed", { length: 64 }),
+  fundingPurpose: text("fundingPurpose"),
+  fundingTypes: json("fundingTypes").$type<string[]>().default([]),
+  creditScore: varchar("creditScore", { length: 32 }),
+  isOnboarded: boolean("isOnboarded").default(false),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type BusinessProfile = typeof businessProfiles.$inferSelect;
+export type InsertBusinessProfile = typeof businessProfiles.$inferInsert;
+
+// ─── Business Documents ────────────────────────────────────────────────────────
+export const businessDocuments = mysqlTable("business_documents", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  businessProfileId: int("businessProfileId").notNull(),
+  fileName: varchar("fileName", { length: 255 }).notNull(),
+  fileKey: varchar("fileKey", { length: 512 }).notNull(),
+  fileUrl: varchar("fileUrl", { length: 1024 }).notNull(),
+  mimeType: varchar("mimeType", { length: 128 }),
+  fileSize: int("fileSize"),
+  docType: mysqlEnum("docType", [
+    "business_plan",
+    "tax_return",
+    "financial_statement",
+    "bank_statement",
+    "articles_of_incorporation",
+    "pitch_deck",
+    "other",
+  ]).default("other"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type BusinessDocument = typeof businessDocuments.$inferSelect;
+export type InsertBusinessDocument = typeof businessDocuments.$inferInsert;
+
+// ─── Funding Opportunities ─────────────────────────────────────────────────────
+export const fundingOpportunities = mysqlTable("funding_opportunities", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  name: varchar("name", { length: 512 }).notNull(),
+  organization: varchar("organization", { length: 512 }),
+  type: mysqlEnum("type", ["grant", "loan", "vc_investor", "angel", "accelerator"]).notNull(),
+  description: text("description"),
+  amount: varchar("amount", { length: 128 }),
+  deadline: varchar("deadline", { length: 128 }),
+  requirements: text("requirements"),
+  website: varchar("website", { length: 1024 }),
+  contactEmail: varchar("contactEmail", { length: 320 }),
+  contactName: varchar("contactName", { length: 255 }),
+  matchScore: int("matchScore").default(0),
+  matchReason: text("matchReason"),
+  industry: varchar("industry", { length: 128 }),
+  status: mysqlEnum("status", ["discovered", "applied", "pending", "approved", "rejected", "withdrawn"]).default("discovered"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type FundingOpportunity = typeof fundingOpportunities.$inferSelect;
+export type InsertFundingOpportunity = typeof fundingOpportunities.$inferInsert;
+
+// ─── Applications ──────────────────────────────────────────────────────────────
+export const applications = mysqlTable("applications", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  opportunityId: int("opportunityId").notNull(),
+  businessProfileId: int("businessProfileId").notNull(),
+  applicationContent: text("applicationContent"),
+  coverLetter: text("coverLetter"),
+  status: mysqlEnum("status", ["draft", "submitted", "pending", "approved", "rejected"]).default("draft"),
+  submittedAt: timestamp("submittedAt"),
+  estimatedValue: decimal("estimatedValue", { precision: 15, scale: 2 }),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Application = typeof applications.$inferSelect;
+export type InsertApplication = typeof applications.$inferInsert;
+
+// ─── Outreach Emails ──────────────────────────────────────────────────────────
+export const outreachEmails = mysqlTable("outreach_emails", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  opportunityId: int("opportunityId").notNull(),
+  applicationId: int("applicationId"),
+  subject: varchar("subject", { length: 512 }).notNull(),
+  body: text("body").notNull(),
+  recipientEmail: varchar("recipientEmail", { length: 320 }),
+  recipientName: varchar("recipientName", { length: 255 }),
+  status: mysqlEnum("status", ["queued", "sent", "opened", "replied", "bounced", "failed"]).default("queued"),
+  sentAt: timestamp("sentAt"),
+  openedAt: timestamp("openedAt"),
+  repliedAt: timestamp("repliedAt"),
+  followUpStep: int("followUpStep").default(1),
+  nextFollowUpAt: timestamp("nextFollowUpAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type OutreachEmail = typeof outreachEmails.$inferSelect;
+export type InsertOutreachEmail = typeof outreachEmails.$inferInsert;
+
+// ─── Bulk Application Batches ──────────────────────────────────────────────────
+export const applicationBatches = mysqlTable("application_batches", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  businessProfileId: int("businessProfileId").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  totalApplications: int("totalApplications").default(0),
+  submittedCount: int("submittedCount").default(0),
+  approvedCount: int("approvedCount").default(0),
+  rejectedCount: int("rejectedCount").default(0),
+  pendingCount: int("pendingCount").default(0),
+  totalEstimatedValue: decimal("totalEstimatedValue", { precision: 18, scale: 2 }),
+  status: mysqlEnum("status", ["running", "completed", "failed", "paused"]).default("running"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ApplicationBatch = typeof applicationBatches.$inferSelect;
+export type InsertApplicationBatch = typeof applicationBatches.$inferInsert;

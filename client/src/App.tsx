@@ -4,34 +4,56 @@ import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
+
+// Pages
 import Home from "./pages/Home";
+import Dashboard from "./pages/Dashboard";
+import Onboarding from "./pages/Onboarding";
+import Discover from "./pages/Discover";
+import Applications from "./pages/Applications";
+import Outreach from "./pages/Outreach";
+import FollowUps from "./pages/FollowUps";
+import Admin from "./pages/Admin";
 
 function Router() {
-  // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
+      {/* Public */}
+      <Route path="/" component={Home} />
+
+      {/* Authenticated App Routes */}
+      <Route path="/dashboard" component={Dashboard} />
+      <Route path="/onboarding" component={Onboarding} />
+      <Route path="/discover" component={Discover} />
+      <Route path="/applications" component={Applications} />
+      <Route path="/outreach" component={Outreach} />
+      <Route path="/followups" component={FollowUps} />
+
+      {/* Admin — RBAC enforced inside the component */}
+      <Route path="/admin" component={Admin} />
+
+      {/* Fallback */}
+      <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
   );
 }
 
-// NOTE: About Theme
-// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
-
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="light"
-        // switchable
-      >
+      <ThemeProvider defaultTheme="dark">
         <TooltipProvider>
-          <Toaster />
+          <Toaster
+            theme="dark"
+            toastOptions={{
+              style: {
+                background: "#0D0D2B",
+                border: "1px solid rgba(65, 105, 225, 0.3)",
+                color: "#F0F0FF",
+              },
+            }}
+          />
           <Router />
         </TooltipProvider>
       </ThemeProvider>
