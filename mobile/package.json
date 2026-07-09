@@ -56,6 +56,7 @@
     "react-native-mmkv": "^3.2.0",
     "react-native-svg": "15.8.0",
     "react-native-purchases": "^8.0.0",
+    "@stripe/stripe-react-native": "^0.38.0",
     "lottie-react-native": "^7.1.0",
     "react-native-skeleton-placeholder": "^5.2.4",
     "react-native-error-boundary": "^1.2.5",
@@ -85,7 +86,7 @@
   "jest": {
     "preset": "jest-expo",
     "transformIgnorePatterns": [
-      "node_modules/(?!((react-native|@react-native|@react-navigation|expo|@expo|react-native-reanimated|react-native-gesture-handler|react-native-screens|react-native-safe-area-context|react-native-vector-icons|react-native-mmkv|react-native-svg|react-native-google-mobile-ads|react-native-iap|react-native-purchases|lottie-react-native|react-native-skeleton-placeholder|react-native-error-boundary|react-native-share|react-native-webview|@tanstack/react-query|axios|date-fns|uuid)/))"
+      "node_modules/(?!((react-native|@react-native|@react-navigation|expo|@expo|expo-modules-core|react-native-reanimated|react-native-gesture-handler|react-native-screens|react-native-safe-area-context|react-native-vector-icons|react-native-mmkv|react-native-svg|react-native-google-mobile-ads|react-native-iap|react-native-purchases|@stripe/stripe-react-native|lottie-react-native|react-native-skeleton-placeholder|react-native-error-boundary|react-native-share|react-native-webview|@tanstack/react-query|axios|date-fns|uuid)/))"
     ],
     "setupFilesAfterEnv": ["<rootDir>/jest.setup.js"],
     "moduleNameMapper": {

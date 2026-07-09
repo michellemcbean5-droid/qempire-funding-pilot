@@ -139,6 +139,13 @@ export default function SettingsScreen({ navigation }: any) {
               <Ionicons name="card" size={18} color="#a855f7" />
               <Text style={styles.profileActionText}>Manage Plan</Text>
             </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.profileAction}
+              onPress={() => navigation.navigate('PaymentHistory')}
+            >
+              <Ionicons name="receipt" size={18} color="#22c55e" />
+              <Text style={styles.profileActionText}>Payments</Text>
+            </TouchableOpacity>
           </View>
         </Card>
 

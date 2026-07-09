@@ -15,6 +15,7 @@ import NotificationsScreen from './src/screens/NotificationsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SubscriptionScreen from './src/screens/SubscriptionScreen';
+import PaymentHistoryScreen from './src/screens/PaymentHistoryScreen';
 import ApplicationEditorScreen from './src/screens/ApplicationEditorScreen';
 import AnalyticsScreen from './src/screens/AnalyticsScreen';
 import WebViewScreen from './src/screens/WebViewScreen';
@@ -42,6 +43,7 @@ const linking = {
       Notifications: 'notifications',
       Profile: 'profile',
       Subscription: 'subscription',
+      PaymentHistory: 'payments/history',
       ApplicationEditor: 'apply/:opportunityId',
     },
   },
@@ -116,6 +118,7 @@ function SettingsStack() {
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="Subscription" component={SubscriptionScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
+      <Stack.Screen name="PaymentHistory" component={PaymentHistoryScreen} />
       <Stack.Screen name="Analytics" component={AnalyticsScreen} />
       <Stack.Screen name="WebView" component={WebViewScreen} />
     </Stack.Navigator>
@@ -208,6 +211,7 @@ export default function App() {
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="Profile" component={ProfileScreen} />
         <Stack.Screen name="Subscription" component={SubscriptionScreen} />
+        <Stack.Screen name="PaymentHistory" component={PaymentHistoryScreen} />
         <Stack.Screen name="FundingDetail" component={FundingDetailScreen} />
         <Stack.Screen name="ApplicationEditor" component={ApplicationEditorScreen} />
         <Stack.Screen name="Analytics" component={AnalyticsScreen} />

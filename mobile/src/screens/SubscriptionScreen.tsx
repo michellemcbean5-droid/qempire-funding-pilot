@@ -19,6 +19,8 @@ import { useSubscriptionStore } from '../store/subscriptionStore';
 import { useAuthStore } from '../store/authStore';
 import { useClipboard } from '../hooks/useClipboard';
 import { useHaptics } from '../hooks/useHaptics';
+import StripePaymentSheet from '../components/payment/StripePaymentSheet';
+import { getAmountForTier, getCurrencyForTier, recordLocalPayment } from '../api/stripePayments';
 
 const TABS = [
   { key: 'tiers', label: 'Plans', icon: 'layers' },
@@ -115,7 +117,8 @@ export default function SubscriptionScreen({ navigation }: any) {
   const [masterCode, setMasterCode] = useState('');
   const [promoError, setPromoError] = useState('');
   const [promoSuccess, setPromoSuccess] = useState('');
-  const { tier, applyPromoCode, verifyMasterCode, referralInfo, setReferralInfo } = useSubscriptionStore();
+  const [stripeError, setStripeError] = useState('');
+  const { tier, applyPromoCode, verifyMasterCode, referralInfo, setReferralInfo, setTier } = useSubscriptionStore();
   const { user } = useAuthStore();
   const { copy } = useClipboard();
   const { success, medium } = useHaptics();
@@ -185,6 +188,26 @@ export default function SubscriptionScreen({ navigation }: any) {
     success();
   }, [referralInfo, setReferralInfo, copy, success]);
 
+  const handleStripeSuccess = useCallback((paymentIntentId: string, tierItem: typeof TIERS[0]) => {
+    success();
+    setTier(tierItem.id as any);
+    recordLocalPayment({
+      id: 'pay_' + Date.now(),
+      paymentIntentId,
+      amount: getAmountForTier(tierItem.id),
+      currency: getCurrencyForTier(tierItem.id),
+      status: 'succeeded',
+      createdAt: new Date().toISOString(),
+      description: `${tierItem.name} Subscription`,
+    });
+    Alert.alert('Payment Successful', `You are now subscribed to ${tierItem.name}!`);
+    setStripeError('');
+  }, [success, setTier]);
+
+  const handleStripeError = useCallback((error: Error) => {
+    setStripeError(error.message || 'Payment failed. Please try again.');
+  }, []);
+
   const renderTierCard = (tierItem: typeof TIERS[0]) => {
     const isCurrent = tier === tierItem.id;
     
@@ -223,6 +246,23 @@ export default function SubscriptionScreen({ navigation }: any) {
             </View>
           ))}
         </View>
+
+        {tierItem.id !== 'free' && !isCurrent && (
+          <View style={styles.stripeContainer}>
+            <StripePaymentSheet
+              amount={getAmountForTier(tierItem.id)}
+              currency={getCurrencyForTier(tierItem.id)}
+              label={`${tierItem.name} Subscription`}
+              onSuccess={(id) => handleStripeSuccess(id, tierItem)}
+              onError={handleStripeError}
+              testMode={true}
+            />
+          </View>
+        )}
+
+        {stripeError && tierItem.id !== 'free' && !isCurrent && (
+          <Text style={styles.stripeError}>{stripeError}</Text>
+        )}
 
         <Button
           title={isCurrent ? 'Current Plan' : tierItem.cta}
@@ -493,6 +533,15 @@ const styles = StyleSheet.create({
     color: '#94a3b8',
     marginBottom: 16,
     lineHeight: 20,
+  },
+  stripeContainer: {
+    marginBottom: 12,
+  },
+  stripeError: {
+    color: '#f87171',
+    fontSize: 13,
+    textAlign: 'center',
+    marginBottom: 12,
   },
   promoInput: {
     backgroundColor: '#1e293b',
