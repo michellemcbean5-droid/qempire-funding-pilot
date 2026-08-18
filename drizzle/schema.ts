@@ -71,6 +71,12 @@ export const businessDocuments = mysqlTable("business_documents", {
     "pitch_deck",
     "other",
   ]).default("other"),
+  parseStatus: mysqlEnum("parseStatus", ["not_requested", "processing", "ready", "unsupported", "failed"]).default("not_requested").notNull(),
+  aiProcessingConsent: boolean("aiProcessingConsent").default(false).notNull(),
+  extractedFields: json("extractedFields").$type<Record<string, string | number | null>>(),
+  extractionConfidence: int("extractionConfidence"),
+  extractionNotes: text("extractionNotes"),
+  parsedAt: timestamp("parsedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
@@ -110,7 +116,11 @@ export const applications = mysqlTable("applications", {
   businessProfileId: int("businessProfileId").notNull(),
   applicationContent: text("applicationContent"),
   coverLetter: text("coverLetter"),
-  status: mysqlEnum("status", ["draft", "submitted", "pending", "approved", "rejected"]).default("draft"),
+  status: mysqlEnum("status", ["draft", "submitted", "pending", "approved", "rejected", "blocked", "failed"]).default("draft"),
+  authorizationStatus: mysqlEnum("authorizationStatus", ["not_requested", "awaiting_client_review", "authorized", "declined", "revoked"]).default("not_requested").notNull(),
+  authorizedAt: timestamp("authorizedAt"),
+  deliveryEvidenceUrl: varchar("deliveryEvidenceUrl", { length: 1024 }),
+  exceptionReason: text("exceptionReason"),
   submittedAt: timestamp("submittedAt"),
   estimatedValue: decimal("estimatedValue", { precision: 15, scale: 2 }),
   notes: text("notes"),
@@ -132,6 +142,10 @@ export const outreachEmails = mysqlTable("outreach_emails", {
   recipientEmail: varchar("recipientEmail", { length: 320 }),
   recipientName: varchar("recipientName", { length: 255 }),
   status: mysqlEnum("status", ["queued", "sent", "opened", "replied", "bounced", "failed"]).default("queued"),
+  authorizationStatus: mysqlEnum("authorizationStatus", ["not_requested", "awaiting_client_review", "authorized", "declined", "revoked"]).default("not_requested").notNull(),
+  authorizedAt: timestamp("authorizedAt"),
+  deliveryEvidenceUrl: varchar("deliveryEvidenceUrl", { length: 1024 }),
+  exceptionReason: text("exceptionReason"),
   sentAt: timestamp("sentAt"),
   openedAt: timestamp("openedAt"),
   repliedAt: timestamp("repliedAt"),
@@ -163,3 +177,40 @@ export const applicationBatches = mysqlTable("application_batches", {
 
 export type ApplicationBatch = typeof applicationBatches.$inferSelect;
 export type InsertApplicationBatch = typeof applicationBatches.$inferInsert;
+
+// ─── Client Automation Consent ─────────────────────────────────────────────────
+export const automationConsents = mysqlTable("automation_consents", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  businessProfileId: int("businessProfileId").notNull(),
+  scope: mysqlEnum("scope", ["document_ai_processing", "application_drafting", "outreach_sending", "external_submission"]).notNull(),
+  isGranted: boolean("isGranted").default(false).notNull(),
+  grantedAt: timestamp("grantedAt"),
+  revokedAt: timestamp("revokedAt"),
+  attestation: text("attestation"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type AutomationConsent = typeof automationConsents.$inferSelect;
+export type InsertAutomationConsent = typeof automationConsents.$inferInsert;
+
+// ─── Automation Activity and Evidence ──────────────────────────────────────────
+export const automationActivities = mysqlTable("automation_activities", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  applicationBatchId: int("applicationBatchId"),
+  applicationId: int("applicationId"),
+  outreachEmailId: int("outreachEmailId"),
+  businessDocumentId: int("businessDocumentId"),
+  category: mysqlEnum("category", ["research", "document", "application", "outreach", "follow_up"]).notNull(),
+  stage: mysqlEnum("stage", ["queued", "processing", "awaiting_client_review", "authorized", "scheduled", "sent_or_submitted", "delivery_verified", "opened", "replied", "failed", "paused", "complete"]).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  detail: text("detail"),
+  evidenceUrl: varchar("evidenceUrl", { length: 1024 }),
+  nextActionAt: timestamp("nextActionAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type AutomationActivity = typeof automationActivities.$inferSelect;
+export type InsertAutomationActivity = typeof automationActivities.$inferInsert;

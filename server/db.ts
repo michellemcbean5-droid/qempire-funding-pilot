@@ -15,6 +15,9 @@ import {
   InsertApplication,
   InsertOutreachEmail,
   InsertApplicationBatch,
+  automationActivities,
+  automationConsents,
+  InsertAutomationActivity,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
@@ -119,7 +122,32 @@ export async function getBusinessDocuments(userId: number) {
 export async function insertBusinessDocument(data: InsertBusinessDocument) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.insert(businessDocuments).values(data);
+  const result = await db.insert(businessDocuments).values(data);
+  return Number(result[0].insertId);
+}
+
+export async function getBusinessDocumentById(id: number, userId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db.select().from(businessDocuments).where(and(eq(businessDocuments.id, id), eq(businessDocuments.userId, userId))).limit(1);
+  return rows[0];
+}
+
+export async function updateBusinessDocumentExtraction(
+  id: number,
+  userId: number,
+  update: {
+    parseStatus: "not_requested" | "processing" | "ready" | "unsupported" | "failed";
+    aiProcessingConsent?: boolean;
+    extractedFields?: Record<string, string | number | null>;
+    extractionConfidence?: number;
+    extractionNotes?: string;
+    parsedAt?: Date;
+  }
+) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(businessDocuments).set(update).where(and(eq(businessDocuments.id, id), eq(businessDocuments.userId, userId)));
 }
 
 export async function deleteBusinessDocument(id: number, userId: number) {
@@ -180,10 +208,50 @@ export async function insertManyApplications(data: InsertApplication[]) {
   await db.insert(applications).values(data);
 }
 
-export async function updateApplicationStatus(id: number, userId: number, status: "draft" | "submitted" | "pending" | "approved" | "rejected") {
+export async function updateApplicationStatus(id: number, userId: number, status: "draft" | "submitted" | "pending" | "approved" | "rejected" | "blocked" | "failed") {
   const db = await getDb();
   if (!db) return;
   await db.update(applications).set({ status, updatedAt: new Date() }).where(and(eq(applications.id, id), eq(applications.userId, userId)));
+}
+
+export async function updateApplicationAuthorization(
+  id: number,
+  userId: number,
+  authorizationStatus: "not_requested" | "awaiting_client_review" | "authorized" | "declined" | "revoked"
+) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(applications).set({
+    authorizationStatus,
+    authorizedAt: authorizationStatus === "authorized" ? new Date() : null,
+    updatedAt: new Date(),
+  }).where(and(eq(applications.id, id), eq(applications.userId, userId)));
+}
+
+export async function recordApplicationDeliveryEvidence(id: number, userId: number, evidenceUrl: string) {
+  const db = await getDb();
+  if (!db) return;
+  const now = new Date();
+  await db.update(applications).set({
+    deliveryEvidenceUrl: evidenceUrl,
+    status: "submitted",
+    submittedAt: now,
+    updatedAt: now,
+  }).where(and(
+    eq(applications.id, id),
+    eq(applications.userId, userId),
+    eq(applications.authorizationStatus, "authorized")
+  ));
+}
+
+export async function recordApplicationException(id: number, userId: number, status: "blocked" | "failed", exceptionReason: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(applications).set({
+    status,
+    exceptionReason,
+    updatedAt: new Date(),
+  }).where(and(eq(applications.id, id), eq(applications.userId, userId)));
 }
 
 export async function getApplicationStats(userId: number) {
@@ -230,6 +298,46 @@ export async function updateEmailStatus(id: number, userId: number, status: "que
   await db.update(outreachEmails).set(update).where(and(eq(outreachEmails.id, id), eq(outreachEmails.userId, userId)));
 }
 
+export async function updateOutreachAuthorization(
+  id: number,
+  userId: number,
+  authorizationStatus: "not_requested" | "awaiting_client_review" | "authorized" | "declined" | "revoked"
+) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(outreachEmails).set({
+    authorizationStatus,
+    authorizedAt: authorizationStatus === "authorized" ? new Date() : null,
+    updatedAt: new Date(),
+  }).where(and(eq(outreachEmails.id, id), eq(outreachEmails.userId, userId)));
+}
+
+export async function recordOutreachDeliveryEvidence(id: number, userId: number, evidenceUrl: string) {
+  const db = await getDb();
+  if (!db) return;
+  const now = new Date();
+  await db.update(outreachEmails).set({
+    deliveryEvidenceUrl: evidenceUrl,
+    status: "sent",
+    sentAt: now,
+    updatedAt: now,
+  }).where(and(
+    eq(outreachEmails.id, id),
+    eq(outreachEmails.userId, userId),
+    eq(outreachEmails.authorizationStatus, "authorized")
+  ));
+}
+
+export async function recordOutreachException(id: number, userId: number, status: "failed" | "bounced", exceptionReason: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(outreachEmails).set({
+    status,
+    exceptionReason,
+    updatedAt: new Date(),
+  }).where(and(eq(outreachEmails.id, id), eq(outreachEmails.userId, userId)));
+}
+
 export async function getEmailStats(userId: number) {
   const db = await getDb();
   if (!db) return { total: 0, sent: 0, opened: 0, replied: 0 };
@@ -260,6 +368,64 @@ export async function updateBatchStatus(id: number, userId: number, updates: Par
   const db = await getDb();
   if (!db) return;
   await db.update(applicationBatches).set({ ...updates, updatedAt: new Date() }).where(and(eq(applicationBatches.id, id), eq(applicationBatches.userId, userId)));
+}
+
+// ─── Client Consent + Activity Evidence ─────────────────────────────────────────
+export type ConsentScope = "document_ai_processing" | "application_drafting" | "outreach_sending" | "external_submission";
+
+export async function getAutomationConsents(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(automationConsents).where(eq(automationConsents.userId, userId));
+}
+
+export async function setAutomationConsent(data: {
+  userId: number;
+  businessProfileId: number;
+  scope: ConsentScope;
+  isGranted: boolean;
+  attestation?: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const existing = await db.select().from(automationConsents).where(and(
+    eq(automationConsents.userId, data.userId),
+    eq(automationConsents.businessProfileId, data.businessProfileId),
+    eq(automationConsents.scope, data.scope)
+  )).limit(1);
+  const now = new Date();
+  if (existing[0]) {
+    await db.update(automationConsents).set({
+      isGranted: data.isGranted,
+      attestation: data.attestation ?? existing[0].attestation,
+      grantedAt: data.isGranted ? now : existing[0].grantedAt,
+      revokedAt: data.isGranted ? null : now,
+      updatedAt: now,
+    }).where(eq(automationConsents.id, existing[0].id));
+    return existing[0].id;
+  }
+  const result = await db.insert(automationConsents).values({
+    ...data,
+    grantedAt: data.isGranted ? now : null,
+    revokedAt: data.isGranted ? null : now,
+  });
+  return Number(result[0].insertId);
+}
+
+export async function insertAutomationActivity(data: InsertAutomationActivity) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(automationActivities).values(data);
+  return Number(result[0].insertId);
+}
+
+export async function getAutomationActivities(userId: number, limit = 30) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(automationActivities)
+    .where(eq(automationActivities.userId, userId))
+    .orderBy(desc(automationActivities.createdAt))
+    .limit(limit);
 }
 
 // ─── Dashboard Stats ───────────────────────────────────────────────────────────

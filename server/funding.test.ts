@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
+import * as db from "./db";
 
 // Mock database and AI functions
 vi.mock("./db", () => ({
@@ -27,7 +28,19 @@ vi.mock("./db", () => ({
   insertApplicationBatch: vi.fn().mockResolvedValue(undefined),
   updateUserRole: vi.fn().mockResolvedValue(undefined),
   insertBusinessDocument: vi.fn().mockResolvedValue(undefined),
+  getBusinessDocumentById: vi.fn().mockResolvedValue(undefined),
+  updateBusinessDocumentExtraction: vi.fn().mockResolvedValue(undefined),
   deleteBusinessDocument: vi.fn().mockResolvedValue(undefined),
+  getAutomationConsents: vi.fn().mockResolvedValue([]),
+  setAutomationConsent: vi.fn().mockResolvedValue(1),
+  insertAutomationActivity: vi.fn().mockResolvedValue(1),
+  getAutomationActivities: vi.fn().mockResolvedValue([]),
+  updateApplicationAuthorization: vi.fn().mockResolvedValue(undefined),
+  recordApplicationDeliveryEvidence: vi.fn().mockResolvedValue(undefined),
+  updateOutreachAuthorization: vi.fn().mockResolvedValue(undefined),
+  recordOutreachDeliveryEvidence: vi.fn().mockResolvedValue(undefined),
+  recordApplicationException: vi.fn().mockResolvedValue(undefined),
+  recordOutreachException: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("./ai", () => ({
@@ -42,6 +55,7 @@ vi.mock("./ai", () => ({
     body: "Test email body",
   }),
   generateBusinessSummary: vi.fn().mockResolvedValue("Test business summary"),
+  extractBusinessCredentialsFromPdf: vi.fn().mockResolvedValue({ status: "ready", fields: {}, confidence: 90, notes: "Ready" }),
 }));
 
 vi.mock("./_core/notification", () => ({
@@ -50,6 +64,7 @@ vi.mock("./_core/notification", () => ({
 
 vi.mock("./storage", () => ({
   storagePut: vi.fn().mockResolvedValue({ key: "test-key", url: "/manus-storage/test-key" }),
+  storageGetSignedUrl: vi.fn().mockResolvedValue("https://example.com/test.pdf"),
 }));
 
 function createUserCtx(role: "user" | "admin" = "user"): TrpcContext {
@@ -193,5 +208,66 @@ describe("dashboard router", () => {
     const stats = await caller.dashboard.getStats();
     expect(stats).toBeDefined();
     expect(typeof stats.opportunities).toBe("number");
+  });
+});
+
+describe("automation router", () => {
+  it("returns an empty verifiable activity timeline for a new client", async () => {
+    const ctx = createUserCtx();
+    const caller = appRouter.createCaller(ctx);
+    const timeline = await caller.automation.getTimeline();
+    expect(timeline.activities).toEqual([]);
+    expect(timeline.applications).toEqual([]);
+    expect(timeline.emails).toEqual([]);
+  });
+
+  it("returns empty consent history until a client has opted in", async () => {
+    const ctx = createUserCtx();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.automation.getConsents()).resolves.toEqual([]);
+  });
+});
+
+describe("delivery evidence safeguards", () => {
+  beforeEach(() => {
+    vi.mocked(db.getApplications).mockResolvedValue([]);
+    vi.mocked(db.getOutreachEmails).mockResolvedValue([]);
+  });
+
+  it("rejects application delivery evidence until a draft is authorized", async () => {
+    vi.mocked(db.getApplications).mockResolvedValue([{ id: 7, authorizationStatus: "awaiting_client_review" }] as any);
+    const caller = appRouter.createCaller(createUserCtx());
+    await expect(caller.applications.recordDeliveryEvidence({ id: 7, evidenceUrl: "https://provider.example/receipt" }))
+      .rejects.toThrow("Authorize this draft");
+  });
+
+  it("records authorized application delivery evidence", async () => {
+    vi.mocked(db.getApplications).mockResolvedValue([{ id: 8, authorizationStatus: "authorized" }] as any);
+    const caller = appRouter.createCaller(createUserCtx());
+    await expect(caller.applications.recordDeliveryEvidence({ id: 8, evidenceUrl: "https://provider.example/receipt" })).resolves.toEqual({ success: true });
+    expect(db.recordApplicationDeliveryEvidence).toHaveBeenCalledWith(8, 1, "https://provider.example/receipt");
+  });
+
+  it("rejects outreach delivery evidence until the message is authorized", async () => {
+    vi.mocked(db.getOutreachEmails).mockResolvedValue([{ id: 9, authorizationStatus: "awaiting_client_review" }] as any);
+    const caller = appRouter.createCaller(createUserCtx());
+    await expect(caller.outreach.recordDeliveryEvidence({ id: 9, evidenceUrl: "https://provider.example/receipt" }))
+      .rejects.toThrow("Authorize this outreach draft");
+  });
+
+  it("records an application exception with its recovery reason", async () => {
+    vi.mocked(db.getApplications).mockResolvedValue([{ id: 10, authorizationStatus: "authorized" }] as any);
+    const caller = appRouter.createCaller(createUserCtx());
+    await expect(caller.applications.recordException({ id: 10, status: "blocked", exceptionReason: "The provider portal requires a manual identity review." }))
+      .resolves.toEqual({ success: true });
+    expect(db.recordApplicationException).toHaveBeenCalledWith(10, 1, "blocked", "The provider portal requires a manual identity review.");
+  });
+
+  it("records a bounced outreach exception with its recovery reason", async () => {
+    vi.mocked(db.getOutreachEmails).mockResolvedValue([{ id: 11, followUpStep: 1 }] as any);
+    const caller = appRouter.createCaller(createUserCtx());
+    await expect(caller.outreach.recordException({ id: 11, status: "bounced", exceptionReason: "The funder address returned a permanent bounce." }))
+      .resolves.toEqual({ success: true });
+    expect(db.recordOutreachException).toHaveBeenCalledWith(11, 1, "bounced", "The funder address returned a permanent bounce.");
   });
 });

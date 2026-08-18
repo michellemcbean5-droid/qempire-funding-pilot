@@ -13,6 +13,8 @@ const STATUS_STYLES: Record<string, string> = {
   pending: "text-[#D4AF37] bg-[#D4AF37]/10 border-[#D4AF37]/30",
   approved: "text-green-400 bg-green-400/10 border-green-400/30",
   rejected: "text-red-400 bg-red-400/10 border-red-400/30",
+  blocked: "text-[#D4AF37] bg-[#D4AF37]/10 border-[#D4AF37]/30",
+  failed: "text-red-400 bg-red-400/10 border-red-400/30",
 };
 
 export default function Applications() {
@@ -20,6 +22,10 @@ export default function Applications() {
   const [batchName, setBatchName] = useState("Batch Application " + new Date().toLocaleDateString());
   const [expandedApp, setExpandedApp] = useState<number | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
+  const [attestations, setAttestations] = useState<Record<number, string>>({});
+  const [evidenceUrls, setEvidenceUrls] = useState<Record<number, string>>({});
+  const [batchAttestation, setBatchAttestation] = useState("");
+  const [exceptionReasons, setExceptionReasons] = useState<Record<number, string>>({});
 
   const { data: opportunities } = trpc.funding.getOpportunities.useQuery();
   const { data: applications, refetch } = trpc.applications.getAll.useQuery();
@@ -27,8 +33,8 @@ export default function Applications() {
 
   const bulkApply = trpc.applications.bulkApply.useMutation({
     onSuccess: (data) => {
-      toast.success(`${data.submitted} applications submitted!`, {
-        description: `Estimated total value: $${data.estimatedTotal.toLocaleString()}`,
+      toast.success(`${data.drafted} application drafts are ready for review.`, {
+        description: `Estimated potential value: $${data.estimatedTotal.toLocaleString()}. No external application was submitted.`,
       });
       setSelectedOpps([]);
       refetch();
@@ -36,12 +42,24 @@ export default function Applications() {
     onError: (e) => toast.error(e.message),
   });
 
-  const updateStatus = trpc.applications.updateStatus.useMutation({
-    onSuccess: () => refetch(),
+  const authorizeDrafts = trpc.automation.authorizeDrafts.useMutation({
+    onSuccess: () => { refetch(); toast.success("Application draft authorized for the next supported workflow."); },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const recordDeliveryEvidence = trpc.applications.recordDeliveryEvidence.useMutation({
+    onSuccess: () => { refetch(); toast.success("Provider delivery evidence recorded."); },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const recordException = trpc.applications.recordException.useMutation({
+    onSuccess: () => { refetch(); toast.success("Application exception recorded for follow-up."); },
+    onError: (error) => toast.error(error.message),
   });
 
   const eligibleOpps = (opportunities ?? []).filter(o => o.status === "discovered");
   const filteredApps = (applications ?? []).filter(a => statusFilter === "all" || a.status === statusFilter);
+  const pendingReviewIds = (applications ?? []).filter(app => app.authorizationStatus === "awaiting_client_review").map(app => app.id);
 
   const toggleOpp = (id: number) => {
     setSelectedOpps(prev =>
@@ -79,7 +97,7 @@ export default function Applications() {
             </div>
             <div>
               <h2 className="font-bold text-[#F0F0FF]">Bulk Application Engine</h2>
-              <p className="text-[#F0F0FF]/60 text-xs">Select up to 50 opportunities and submit AI-crafted applications simultaneously.</p>
+              <p className="text-[#F0F0FF]/60 text-xs">Select up to 50 opportunities to generate tailored application drafts for client review and authorization.</p>
             </div>
           </div>
 
@@ -133,9 +151,9 @@ export default function Applications() {
                 className="btn-cyber w-full flex items-center justify-center gap-2 py-3"
               >
                 {bulkApply.isPending ? (
-                  <><Loader2 className="w-5 h-5 animate-spin" /> Generating & Submitting {selectedOpps.length} Applications...</>
+                  <><Loader2 className="w-5 h-5 animate-spin" /> Generating {selectedOpps.length} Drafts...</>
                 ) : (
-                  <><Zap className="w-5 h-5" /> Submit {selectedOpps.length} Applications</>
+                  <><Zap className="w-5 h-5" /> Generate {selectedOpps.length} Drafts for Review</>
                 )}
               </button>
             </>
@@ -149,7 +167,7 @@ export default function Applications() {
               <BarChart3 className="w-4 h-4 text-[#4169E1]" /> All Applications
             </h3>
             <div className="flex gap-2">
-              {["all", "submitted", "approved", "rejected", "pending"].map(s => (
+              {["all", "submitted", "approved", "rejected", "pending", "blocked", "failed"].map(s => (
                 <button
                   key={s}
                   onClick={() => setStatusFilter(s)}
@@ -164,6 +182,26 @@ export default function Applications() {
               ))}
             </div>
           </div>
+
+          {pendingReviewIds.length > 1 && (
+            <div className="mb-4 rounded-lg border border-[#D4AF37]/25 bg-[#D4AF37]/5 p-4">
+              <div className="text-sm font-semibold text-[#D4AF37]">Batch Authorization Available</div>
+              <p className="text-xs text-[#F0F0FF]/55 mt-1">You have {pendingReviewIds.length} generated drafts awaiting review. Confirm the material facts are accurate before authorizing their next supported workflow step.</p>
+              <textarea
+                value={batchAttestation}
+                onChange={event => setBatchAttestation(event.target.value)}
+                placeholder="I confirm the material business information across these reviewed drafts is accurate and authorize the next supported workflow."
+                className="cyber-input text-xs min-h-[72px] resize-none mt-3"
+              />
+              <button
+                disabled={batchAttestation.trim().length < 25 || authorizeDrafts.isPending}
+                onClick={() => authorizeDrafts.mutate({ applicationIds: pendingReviewIds, attestation: batchAttestation })}
+                className="mt-2 px-3 py-1.5 rounded border border-[#D4AF37]/40 text-[#D4AF37] text-xs font-semibold hover:bg-[#D4AF37]/10 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Authorize {pendingReviewIds.length} Reviewed Drafts
+              </button>
+            </div>
+          )}
 
           {filteredApps.length === 0 ? (
             <div className="text-center py-10 text-[#F0F0FF]/40 text-sm">
@@ -200,15 +238,9 @@ export default function Applications() {
                         </td>
                         <td>
                           <div className="flex items-center gap-2">
-                            <select
-                              className="cyber-input text-xs py-1 w-28"
-                              value={app.status ?? "draft"}
-                              onChange={e => updateStatus.mutate({ id: app.id, status: e.target.value as "draft" | "submitted" | "pending" | "approved" | "rejected" })}
-                            >
-                              {["draft", "submitted", "pending", "approved", "rejected"].map(s => (
-                                <option key={s} value={s}>{s}</option>
-                              ))}
-                            </select>
+                            <span className={`text-[11px] px-2 py-1 rounded border ${app.authorizationStatus === "authorized" ? "text-green-400 border-green-400/30 bg-green-400/10" : "text-[#D4AF37] border-[#D4AF37]/30 bg-[#D4AF37]/10"}`}>
+                              {app.authorizationStatus === "authorized" ? "authorized" : "review required"}
+                            </span>
                             <button
                               onClick={() => setExpandedApp(expandedApp === app.id ? null : app.id)}
                               className="text-[#F0F0FF]/40 hover:text-[#00FFFF] transition-colors"
@@ -234,6 +266,75 @@ export default function Applications() {
                                   <p className="text-xs text-[#F0F0FF]/70 whitespace-pre-wrap leading-relaxed line-clamp-6">{app.applicationContent}</p>
                                 </div>
                               )}
+                              <div className="rounded-lg border border-[#4169E1]/15 p-3 bg-[#0D0D2B]/60">
+                                <div className="text-xs font-bold text-[#D4AF37] mb-1 uppercase tracking-wider">Client Authorization & Delivery Evidence</div>
+                                {app.authorizationStatus !== "authorized" ? (
+                                  <>
+                                    <p className="text-xs text-[#F0F0FF]/50 mb-2">Confirm that the business facts in this draft are accurate and authorize the next supported external workflow.</p>
+                                    <textarea
+                                      value={attestations[app.id] ?? ""}
+                                      onChange={event => setAttestations(current => ({ ...current, [app.id]: event.target.value }))}
+                                      placeholder="I confirm this application contains accurate business information and authorize the next supported workflow."
+                                      className="cyber-input text-xs min-h-[72px] resize-none mb-2"
+                                    />
+                                    <button
+                                      disabled={(attestations[app.id] ?? "").trim().length < 25 || authorizeDrafts.isPending}
+                                      onClick={() => authorizeDrafts.mutate({ applicationIds: [app.id], attestation: attestations[app.id] ?? "" })}
+                                      className="px-3 py-1.5 rounded border border-[#D4AF37]/40 text-[#D4AF37] text-xs font-semibold hover:bg-[#D4AF37]/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                      Authorize Draft
+                                    </button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <p className="text-xs text-[#F0F0FF]/50 mb-2">Record the external provider confirmation URL after delivery. FundingPilot will not mark this draft submitted without it.</p>
+                                    <div className="flex flex-col sm:flex-row gap-2">
+                                      <input
+                                        type="url"
+                                        value={evidenceUrls[app.id] ?? ""}
+                                        onChange={event => setEvidenceUrls(current => ({ ...current, [app.id]: event.target.value }))}
+                                        placeholder="https://provider.example/confirmation"
+                                        className="cyber-input text-xs flex-1"
+                                      />
+                                      <button
+                                        disabled={!(evidenceUrls[app.id] ?? "").startsWith("https://") || recordDeliveryEvidence.isPending}
+                                        onClick={() => recordDeliveryEvidence.mutate({ id: app.id, evidenceUrl: evidenceUrls[app.id] ?? "" })}
+                                        className="px-3 py-1.5 rounded border border-[#00FFFF]/40 text-[#00FFFF] text-xs font-semibold hover:bg-[#00FFFF]/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                                      >
+                                        Record Evidence
+                                      </button>
+                                    </div>
+                                  </>
+                                )}
+                                {app.deliveryEvidenceUrl && <a href={app.deliveryEvidenceUrl} target="_blank" rel="noreferrer" className="inline-block text-xs text-[#00FFFF] hover:underline mt-2">Open recorded provider confirmation</a>}
+                              </div>
+                              <div className="rounded-lg border border-red-400/20 p-3 bg-red-400/5">
+                                <div className="text-xs font-bold text-red-300 mb-1 uppercase tracking-wider">Report a Workflow Exception</div>
+                                <p className="text-xs text-[#F0F0FF]/50 mb-2">Use this when a provider portal blocks the process or a supported delivery workflow fails. The reason appears in your activity timeline for follow-up.</p>
+                                <textarea
+                                  value={exceptionReasons[app.id] ?? ""}
+                                  onChange={event => setExceptionReasons(current => ({ ...current, [app.id]: event.target.value }))}
+                                  placeholder="Describe the blocker or failure and the next follow-up needed."
+                                  className="cyber-input text-xs min-h-[64px] resize-none mb-2"
+                                />
+                                <div className="flex gap-2">
+                                  <button
+                                    disabled={(exceptionReasons[app.id] ?? "").trim().length < 10 || recordException.isPending}
+                                    onClick={() => recordException.mutate({ id: app.id, status: "blocked", exceptionReason: exceptionReasons[app.id] ?? "" })}
+                                    className="px-3 py-1.5 rounded border border-[#D4AF37]/40 text-[#D4AF37] text-xs font-semibold hover:bg-[#D4AF37]/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                                  >
+                                    Mark Blocked
+                                  </button>
+                                  <button
+                                    disabled={(exceptionReasons[app.id] ?? "").trim().length < 10 || recordException.isPending}
+                                    onClick={() => recordException.mutate({ id: app.id, status: "failed", exceptionReason: exceptionReasons[app.id] ?? "" })}
+                                    className="px-3 py-1.5 rounded border border-red-400/40 text-red-300 text-xs font-semibold hover:bg-red-400/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                                  >
+                                    Mark Failed
+                                  </button>
+                                </div>
+                                {app.exceptionReason && <p className="text-xs text-red-200/80 mt-2">Current exception: {app.exceptionReason}</p>}
+                              </div>
                             </div>
                           </td>
                         </tr>

@@ -72,3 +72,18 @@
 ### GitHub + Delivery
 - [x] Push updated code to GitHub
 - [x] Deliver final SaaS product to user
+
+## Phase 11: Q-Empire Website Integration and FundingPilot Enhancements
+- [x] Create and validate a reusable Q-Empire FundingPilot implementation skill
+- [x] Add an embedded Calendly consultation CTA to FundingPilot pricing and conversion sections
+- [x] Build a detailed real-time application and outreach progress tracker in the client dashboard
+- [x] Add secure AI-assisted PDF credential extraction to the onboarding document flow
+- [x] Create consent and delivery-status controls for external application and outreach automation
+- [x] Document a staged integration map for authorized Q-Empire connectors and open-source components
+- [ ] Integrate the FundingPilot product page into the qempireai.com source project once its production codebase is available
+- [ ] Test enhancements, checkpoint the app, push GitHub changes, and provide deployment handoff
+- [x] Remove placeholder testimonials and revise public claims to reflect verified workflow states
+- [x] Wire per-draft/per-batch authorization controls into the Applications workflow
+- [x] Add delivery-evidence and exception controls for application and outreach records
+- [x] Add explicit client-visible exception controls for blocked, failed, and bounced application or outreach workflows
+- [x] Add tests for exception-state mutations and safeguards (22 tests passing)

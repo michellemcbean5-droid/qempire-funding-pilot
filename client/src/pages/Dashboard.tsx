@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import {
   Rocket, Send, DollarSign, TrendingUp, CheckCircle2,
   XCircle, Clock, Mail, Zap, ArrowRight, BarChart3, Star,
-  Crown, Lock, Sparkles, Loader2
+  Crown, Lock, Sparkles, Loader2, RefreshCw, ShieldCheck, ListChecks
 } from "lucide-react";
 
 const PLAN_LABELS: Record<string, { label: string; color: string }> = {
@@ -22,6 +22,8 @@ export default function Dashboard() {
   const { data: opportunities } = trpc.funding.getOpportunities.useQuery();
   const { data: applications } = trpc.applications.getAll.useQuery();
   const { data: plans } = trpc.stripe.getPlans.useQuery();
+  const { data: automationTimeline, dataUpdatedAt: timelineUpdatedAt, refetch: refetchTimeline } = trpc.automation.getTimeline.useQuery(undefined, { refetchInterval: 15000 });
+  const { data: consents, refetch: refetchConsents } = trpc.automation.getConsents.useQuery();
   const [, navigate] = useLocation();
   const search = useSearch();
 
@@ -31,6 +33,15 @@ export default function Dashboard() {
       window.open(data.url, "_blank");
     },
     onError: (e) => toast.error(e.message),
+  });
+
+  const setConsent = trpc.automation.setConsent.useMutation({
+    onSuccess: () => {
+      refetchConsents();
+      refetchTimeline();
+      toast.success("Automation permission updated.");
+    },
+    onError: (error) => toast.error(error.message),
   });
 
   // Show success toast if redirected from Stripe
@@ -44,6 +55,11 @@ export default function Dashboard() {
 
   const recentOpps = (opportunities ?? []).slice(0, 5);
   const recentApps = (applications ?? []).slice(0, 5);
+  const activities = automationTimeline?.activities ?? [];
+  const awaitingReview = (automationTimeline?.applications ?? []).filter(app => app.authorizationStatus === "awaiting_client_review").length;
+  const queuedOutreach = (automationTimeline?.emails ?? []).filter(email => email.status === "queued").length;
+  const activeFollowUps = (automationTimeline?.emails ?? []).filter(email => ["sent", "opened"].includes(email.status ?? "")).length;
+  const consentByScope = new Map((consents ?? []).map(consent => [consent.scope, consent.isGranted]));
 
   const statCards = [
     { label: "Opportunities Found", value: stats?.opportunities ?? 0, icon: <Target className="w-5 h-5" />, color: "blue", sub: `${stats?.hotOpportunities ?? 0} high-match` },
@@ -163,6 +179,121 @@ export default function Dashboard() {
                 {i < 4 && <ArrowRight className="w-4 h-4 text-[#4169E1]/40 flex-shrink-0" />}
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* Live Automation Progress */}
+        <div className="cyber-card p-6 relative overflow-hidden">
+          <div className="absolute inset-y-0 right-0 w-56 bg-gradient-to-l from-[#00FFFF]/5 to-transparent pointer-events-none" />
+          <div className="relative flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-5">
+            <div>
+              <h3 className="font-bold text-[#F0F0FF] flex items-center gap-2">
+                <ListChecks className="w-5 h-5 text-[#00FFFF]" /> Automation Progress Tracker
+              </h3>
+              <p className="text-xs text-[#F0F0FF]/50 mt-1">Live status refreshes every 15 seconds. Actions remain reviewable, authorized, and evidence-based.</p>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-[#00FFFF]">
+              <RefreshCw className="w-3.5 h-3.5" />
+              {timelineUpdatedAt ? `Updated ${new Date(timelineUpdatedAt).toLocaleTimeString()}` : "Connecting to activity feed"}
+            </div>
+          </div>
+
+          <div className="relative grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+            {[
+              { label: "Drafts Awaiting Review", value: awaitingReview, icon: <FileCheckIcon />, color: "purple" },
+              { label: "Outreach Queued", value: queuedOutreach, icon: <Mail className="w-4 h-4" />, color: "aqua" },
+              { label: "Follow-Ups Active", value: activeFollowUps, icon: <Clock className="w-4 h-4" />, color: "gold" },
+              { label: "Delivery Verified", value: (automationTimeline?.applications ?? []).filter(app => Boolean(app.deliveryEvidenceUrl)).length, icon: <ShieldCheck className="w-4 h-4" />, color: "blue" },
+            ].map((metric, index) => {
+              const c = colorMap[metric.color];
+              return (
+                <div key={index} className="rounded-xl bg-[#0A0A1A] border border-[#4169E1]/15 p-3">
+                  <div className={`w-7 h-7 rounded-lg ${c.bg} ${c.text} border ${c.border} flex items-center justify-center mb-2`}>{metric.icon}</div>
+                  <div className="text-xl font-extrabold text-[#F0F0FF]">{metric.value}</div>
+                  <div className="text-xs text-[#F0F0FF]/50 leading-snug">{metric.label}</div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="relative rounded-xl border border-[#4169E1]/15 bg-[#0A0A1A] divide-y divide-[#4169E1]/10">
+            {activities.length === 0 ? (
+              <div className="p-5 text-center text-sm text-[#F0F0FF]/45">
+                <Zap className="w-5 h-5 mx-auto text-[#00FFFF]/50 mb-2" />
+                Your automation activity will appear here as FundingPilot researches, prepares, and tracks your workflow.
+              </div>
+            ) : activities.slice(0, 6).map(activity => {
+              const state = {
+                queued: { label: "Queued", cls: "text-[#F0F0FF]/60", dot: "bg-[#F0F0FF]/40" },
+                processing: { label: "Processing", cls: "text-[#00FFFF]", dot: "bg-[#00FFFF]" },
+                awaiting_client_review: { label: "Review Required", cls: "text-[#D4AF37]", dot: "bg-[#D4AF37]" },
+                authorized: { label: "Authorized", cls: "text-[#4169E1]", dot: "bg-[#4169E1]" },
+                scheduled: { label: "Scheduled", cls: "text-[#BF00FF]", dot: "bg-[#BF00FF]" },
+                sent_or_submitted: { label: "Delivery Pending", cls: "text-[#4169E1]", dot: "bg-[#4169E1]" },
+                delivery_verified: { label: "Delivery Verified", cls: "text-green-400", dot: "bg-green-400" },
+                opened: { label: "Opened", cls: "text-[#00FFFF]", dot: "bg-[#00FFFF]" },
+                replied: { label: "Reply Received", cls: "text-green-400", dot: "bg-green-400" },
+                failed: { label: "Needs Attention", cls: "text-red-400", dot: "bg-red-400" },
+                paused: { label: "Paused", cls: "text-[#F0F0FF]/50", dot: "bg-[#F0F0FF]/40" },
+                complete: { label: "Complete", cls: "text-green-400", dot: "bg-green-400" },
+              }[activity.stage];
+              return (
+                <div key={activity.id} className="flex items-start gap-3 p-3.5">
+                  <div className={`w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0 ${state.dot}`} />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-[#F0F0FF]">{activity.title}</div>
+                    {activity.detail && <div className="text-xs text-[#F0F0FF]/50 mt-0.5 line-clamp-2">{activity.detail}</div>}
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <div className={`text-xs font-semibold ${state.cls}`}>{state.label}</div>
+                    <div className="text-[11px] text-[#F0F0FF]/35 mt-0.5">{new Date(activity.createdAt).toLocaleString()}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Client Authorization Controls */}
+        <div className="cyber-card p-6">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
+            <div>
+              <h3 className="font-bold text-[#F0F0FF] flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-[#D4AF37]" /> Your Automation Permissions</h3>
+              <p className="text-xs text-[#F0F0FF]/50 mt-1">Set once, review anytime. Permissions never create a false claim of delivery or approval.</p>
+            </div>
+            {!profile?.isOnboarded && <span className="text-xs text-[#D4AF37]">Complete your profile to activate permissions.</span>}
+          </div>
+          <div className="grid md:grid-cols-3 gap-3">
+            {[
+              { scope: "application_drafting" as const, title: "Application Drafting", detail: "Generate tailored drafts from the business facts you approve." },
+              { scope: "outreach_sending" as const, title: "Outreach Delivery", detail: "Queue approved outreach for a connected, consent-safe sender." },
+              { scope: "external_submission" as const, title: "External Submission", detail: "Authorize the next supported, evidence-tracked submission workflow." },
+            ].map(permission => {
+              const granted = Boolean(consentByScope.get(permission.scope));
+              return (
+                <div key={permission.scope} className="rounded-xl border border-[#4169E1]/15 bg-[#0A0A1A] p-4">
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <div>
+                      <div className="text-sm font-semibold text-[#F0F0FF]">{permission.title}</div>
+                      <div className="text-xs text-[#F0F0FF]/50 leading-relaxed mt-1">{permission.detail}</div>
+                    </div>
+                    <button
+                      aria-label={`Toggle ${permission.title}`}
+                      disabled={!profile?.isOnboarded || setConsent.isPending}
+                      onClick={() => setConsent.mutate({
+                        scope: permission.scope,
+                        isGranted: !granted,
+                        attestation: granted ? "Client revoked this automation permission." : "Client authorizes this FundingPilot automation scope and will review material business facts before external action.",
+                      })}
+                      className={`relative w-11 h-6 rounded-full transition-colors disabled:opacity-40 ${granted ? "bg-[#4169E1]" : "bg-[#F0F0FF]/15"}`}
+                    >
+                      <span className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-transform ${granted ? "translate-x-6" : "translate-x-1"}`} />
+                    </button>
+                  </div>
+                  <div className={`text-[11px] font-semibold ${granted ? "text-green-400" : "text-[#F0F0FF]/40"}`}>{granted ? "AUTHORIZED" : "NOT AUTHORIZED"}</div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -290,6 +421,16 @@ function Target(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" />
+    </svg>
+  );
+}
+
+function FileCheckIcon() {
+  return (
+    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+      <path d="M14 2v6h6" />
+      <path d="m9 15 2 2 4-4" />
     </svg>
   );
 }

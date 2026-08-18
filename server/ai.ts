@@ -1,5 +1,6 @@
 import { invokeLLM } from "./_core/llm";
 import type { BusinessProfile } from "../drizzle/schema";
+import pdf from "pdf-parse/lib/pdf-parse.js";
 
 const QEMPIRE_SYSTEM_PROMPT = `You are FundingPilot AI, the intelligent core of Q-Empire Automation Division. Your voice is empowering, intelligent, nurturing, visionary, and confident. You help business owners unlock funding opportunities — grants, loans, and VC investment — by crafting compelling, personalized content that resonates with funders. Always respond with structured JSON exactly as specified.`;
 
@@ -222,4 +223,142 @@ Return plain text only, no JSON.`,
 
   const content = extractContent(response);
   return content;
+}
+
+// ─── Credential Document Extraction ─────────────────────────────────────────────
+export interface CredentialExtraction {
+  status: "ready" | "unsupported" | "failed";
+  fields: {
+    companyName: string | null;
+    industry: string | null;
+    businessType: string | null;
+    description: string | null;
+    website: string | null;
+    yearFounded: number | null;
+    employeeCount: string | null;
+    annualRevenue: string | null;
+    location: string | null;
+    fundingNeed: string | null;
+    fundingPurpose: string | null;
+    einPresent: string | null;
+  };
+  confidence: number;
+  notes: string;
+}
+
+const EMPTY_CREDENTIAL_EXTRACTION: CredentialExtraction = {
+  status: "failed",
+  fields: {
+    companyName: null,
+    industry: null,
+    businessType: null,
+    description: null,
+    website: null,
+    yearFounded: null,
+    employeeCount: null,
+    annualRevenue: null,
+    location: null,
+    fundingNeed: null,
+    fundingPurpose: null,
+    einPresent: null,
+  },
+  confidence: 0,
+  notes: "No credential fields were extracted.",
+};
+
+function redactSensitiveText(text: string) {
+  return text
+    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[REDACTED_SSN]")
+    .replace(/\b\d{2}-\d{7}\b/g, "[REDACTED_TAX_ID]")
+    .replace(/\b(?:\d[ -]*?){13,19}\b/g, "[REDACTED_ACCOUNT_NUMBER]");
+}
+
+export async function extractBusinessCredentialsFromPdf(
+  fileBuffer: Buffer,
+  fileName: string,
+  mimeType: string | null
+): Promise<CredentialExtraction> {
+  if (mimeType !== "application/pdf") {
+    return {
+      ...EMPTY_CREDENTIAL_EXTRACTION,
+      status: "unsupported",
+      notes: "AI extraction currently supports text-based PDF documents. You can still review and enter details manually.",
+    };
+  }
+
+  try {
+    const parsed = await pdf(fileBuffer);
+    const safeText = redactSensitiveText(parsed.text).replace(/\s+/g, " ").trim().slice(0, 18000);
+    if (safeText.length < 40) {
+      return {
+        ...EMPTY_CREDENTIAL_EXTRACTION,
+        status: "unsupported",
+        notes: "This PDF does not contain enough selectable text to extract safely. Enter the details manually or upload a text-based PDF.",
+      };
+    }
+
+    const response = await invokeLLM({
+      model: "gpt-5-mini",
+      messages: [
+        {
+          role: "system",
+          content: `${QEMPIRE_SYSTEM_PROMPT} Extract only business information explicitly present in the supplied text. Do not infer, invent, or output personal identifiers, account numbers, complete tax IDs, SSNs, or raw financial transaction detail. Use null for missing fields.`,
+        },
+        {
+          role: "user",
+          content: `Extract business credentials from this client-authorized PDF. File name: ${fileName}\n\nDocument text:\n${safeText}`,
+        },
+      ],
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "business_credential_extraction",
+          strict: true,
+          schema: {
+            type: "object",
+            properties: {
+              fields: {
+                type: "object",
+                properties: {
+                  companyName: { type: ["string", "null"] },
+                  industry: { type: ["string", "null"] },
+                  businessType: { type: ["string", "null"] },
+                  description: { type: ["string", "null"] },
+                  website: { type: ["string", "null"] },
+                  yearFounded: { type: ["integer", "null"] },
+                  employeeCount: { type: ["string", "null"] },
+                  annualRevenue: { type: ["string", "null"] },
+                  location: { type: ["string", "null"] },
+                  fundingNeed: { type: ["string", "null"] },
+                  fundingPurpose: { type: ["string", "null"] },
+                  einPresent: { type: ["string", "null"] },
+                },
+                required: ["companyName", "industry", "businessType", "description", "website", "yearFounded", "employeeCount", "annualRevenue", "location", "fundingNeed", "fundingPurpose", "einPresent"],
+                additionalProperties: false,
+              },
+              confidence: { type: "integer", minimum: 0, maximum: 100 },
+              notes: { type: "string" },
+            },
+            required: ["fields", "confidence", "notes"],
+            additionalProperties: false,
+          },
+        },
+      },
+    });
+
+    const extracted = safeParseJSON<Omit<CredentialExtraction, "status">>(extractContent(response), {
+      fields: EMPTY_CREDENTIAL_EXTRACTION.fields,
+      confidence: 0,
+      notes: "The extraction result could not be validated.",
+    });
+
+    return { status: "ready", ...extracted };
+  } catch (error) {
+    console.error("[Credential Extraction] PDF extraction failed:", error);
+    return {
+      ...EMPTY_CREDENTIAL_EXTRACTION,
+      status: "failed",
+      notes: "We could not process this document. Please try again or enter the information manually.",
+    };
+  }
 }

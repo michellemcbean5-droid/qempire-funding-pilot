@@ -30,6 +30,9 @@ export default function Outreach() {
   const [followUpStep, setFollowUpStep] = useState(1);
   const [expandedEmail, setExpandedEmail] = useState<number | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
+  const [attestations, setAttestations] = useState<Record<number, string>>({});
+  const [evidenceUrls, setEvidenceUrls] = useState<Record<number, string>>({});
+  const [exceptionReasons, setExceptionReasons] = useState<Record<number, string>>({});
 
   const { data: opportunities } = trpc.funding.getOpportunities.useQuery();
   const { data: emails, refetch } = trpc.outreach.getEmails.useQuery();
@@ -37,15 +40,26 @@ export default function Outreach() {
 
   const generateAndSend = trpc.outreach.generateAndSend.useMutation({
     onSuccess: (data) => {
-      toast.success(`${data.sent} personalized emails generated and sent!`);
+      toast.success(`${data.queued} personalized emails queued for your review.`);
       setSelectedOpps([]);
       refetch();
     },
     onError: (e) => toast.error(e.message),
   });
 
-  const updateStatus = trpc.outreach.updateStatus.useMutation({
-    onSuccess: () => refetch(),
+  const authorizeDraft = trpc.outreach.authorizeDraft.useMutation({
+    onSuccess: () => { refetch(); toast.success("Outreach draft authorized for the next supported delivery workflow."); },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const recordDeliveryEvidence = trpc.outreach.recordDeliveryEvidence.useMutation({
+    onSuccess: () => { refetch(); toast.success("Provider delivery evidence recorded."); },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const recordException = trpc.outreach.recordException.useMutation({
+    onSuccess: () => { refetch(); toast.success("Outreach exception recorded for follow-up."); },
+    onError: (error) => toast.error(error.message),
   });
 
   const appliedOpps = (opportunities ?? []).filter(o => ["applied", "pending", "discovered"].includes(o.status ?? ""));
@@ -79,7 +93,7 @@ export default function Outreach() {
           ))}
         </div>
 
-        {/* Generate & Send Panel */}
+        {/* Generate & Review Panel */}
         <div className="cyber-card p-6">
           <div className="flex items-center gap-3 mb-5">
             <div className="w-10 h-10 rounded-xl bg-[#00FFFF]/20 border border-[#00FFFF]/30 flex items-center justify-center">
@@ -87,7 +101,7 @@ export default function Outreach() {
             </div>
             <div>
               <h2 className="font-bold text-[#F0F0FF]">AI Outreach Generator</h2>
-              <p className="text-[#F0F0FF]/60 text-xs">Select funders and let AI craft personalized emails for each one.</p>
+              <p className="text-[#F0F0FF]/60 text-xs">Select funders and let AI craft personalized emails for review before any external delivery.</p>
             </div>
           </div>
 
@@ -156,9 +170,9 @@ export default function Outreach() {
                 className="btn-cyber w-full flex items-center justify-center gap-2 py-3"
               >
                 {generateAndSend.isPending ? (
-                  <><Loader2 className="w-5 h-5 animate-spin" /> Generating {selectedOpps.length} Personalized Emails...</>
+                  <><Loader2 className="w-5 h-5 animate-spin" /> Generating {selectedOpps.length} Outreach Drafts...</>
                 ) : (
-                  <><Zap className="w-5 h-5" /> Generate & Send {selectedOpps.length} Emails</>
+                  <><Zap className="w-5 h-5" /> Generate {selectedOpps.length} Drafts for Review</>
                 )}
               </button>
             </>
@@ -213,16 +227,9 @@ export default function Outreach() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <select
-                        className="cyber-input text-xs py-1 w-28"
-                        value={email.status ?? "queued"}
-                        onClick={e => e.stopPropagation()}
-                        onChange={e => updateStatus.mutate({ id: email.id, status: e.target.value as "queued" | "sent" | "opened" | "replied" | "bounced" | "failed" })}
-                      >
-                        {["queued", "sent", "opened", "replied", "bounced", "failed"].map(s => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
+                      <span className={`text-[11px] px-2 py-1 rounded border ${email.authorizationStatus === "authorized" ? "text-green-400 border-green-400/30 bg-green-400/10" : "text-[#D4AF37] border-[#D4AF37]/30 bg-[#D4AF37]/10"}`}>
+                        {email.authorizationStatus === "authorized" ? "authorized" : "review required"}
+                      </span>
                       {expandedEmail === email.id ? <ChevronUp className="w-4 h-4 text-[#F0F0FF]/40" /> : <ChevronDown className="w-4 h-4 text-[#F0F0FF]/40" />}
                     </div>
                   </div>
@@ -230,6 +237,75 @@ export default function Outreach() {
                     <div className="bg-[#0A0A1A] p-4 border-t border-[#4169E1]/10">
                       <div className="text-xs font-bold text-[#00FFFF] mb-2 uppercase tracking-wider">Email Body</div>
                       <p className="text-xs text-[#F0F0FF]/70 whitespace-pre-wrap leading-relaxed">{email.body}</p>
+                      <div className="rounded-lg border border-[#4169E1]/15 p-3 bg-[#0D0D2B]/60 mt-4">
+                        <div className="text-xs font-bold text-[#D4AF37] mb-1 uppercase tracking-wider">Client Authorization & Delivery Evidence</div>
+                        {email.authorizationStatus !== "authorized" ? (
+                          <>
+                            <p className="text-xs text-[#F0F0FF]/50 mb-2">Confirm that this outreach message is accurate and authorize the next supported delivery workflow.</p>
+                            <textarea
+                              value={attestations[email.id] ?? ""}
+                              onChange={event => setAttestations(current => ({ ...current, [email.id]: event.target.value }))}
+                              placeholder="I confirm this outreach message is accurate and authorize the next supported workflow."
+                              className="cyber-input text-xs min-h-[72px] resize-none mb-2"
+                            />
+                            <button
+                              disabled={(attestations[email.id] ?? "").trim().length < 25 || authorizeDraft.isPending}
+                              onClick={() => authorizeDraft.mutate({ id: email.id, attestation: attestations[email.id] ?? "" })}
+                              className="px-3 py-1.5 rounded border border-[#D4AF37]/40 text-[#D4AF37] text-xs font-semibold hover:bg-[#D4AF37]/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              Authorize Outreach
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <p className="text-xs text-[#F0F0FF]/50 mb-2">Record the external provider confirmation URL after delivery. FundingPilot will not mark this outreach item sent without it.</p>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <input
+                                type="url"
+                                value={evidenceUrls[email.id] ?? ""}
+                                onChange={event => setEvidenceUrls(current => ({ ...current, [email.id]: event.target.value }))}
+                                placeholder="https://provider.example/confirmation"
+                                className="cyber-input text-xs flex-1"
+                              />
+                              <button
+                                disabled={!(evidenceUrls[email.id] ?? "").startsWith("https://") || recordDeliveryEvidence.isPending}
+                                onClick={() => recordDeliveryEvidence.mutate({ id: email.id, evidenceUrl: evidenceUrls[email.id] ?? "" })}
+                                className="px-3 py-1.5 rounded border border-[#00FFFF]/40 text-[#00FFFF] text-xs font-semibold hover:bg-[#00FFFF]/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                Record Evidence
+                              </button>
+                            </div>
+                          </>
+                        )}
+                        {email.deliveryEvidenceUrl && <a href={email.deliveryEvidenceUrl} target="_blank" rel="noreferrer" className="inline-block text-xs text-[#00FFFF] hover:underline mt-2">Open recorded provider confirmation</a>}
+                      </div>
+                      <div className="rounded-lg border border-red-400/20 p-3 bg-red-400/5 mt-3">
+                        <div className="text-xs font-bold text-red-300 mb-1 uppercase tracking-wider">Report a Delivery Exception</div>
+                        <p className="text-xs text-[#F0F0FF]/50 mb-2">Use this for a bounced message or a failed delivery workflow. The reason stays visible in your activity timeline for recovery.</p>
+                        <textarea
+                          value={exceptionReasons[email.id] ?? ""}
+                          onChange={event => setExceptionReasons(current => ({ ...current, [email.id]: event.target.value }))}
+                          placeholder="Describe the bounce or delivery failure and the next follow-up needed."
+                          className="cyber-input text-xs min-h-[64px] resize-none mb-2"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            disabled={(exceptionReasons[email.id] ?? "").trim().length < 10 || recordException.isPending}
+                            onClick={() => recordException.mutate({ id: email.id, status: "bounced", exceptionReason: exceptionReasons[email.id] ?? "" })}
+                            className="px-3 py-1.5 rounded border border-[#D4AF37]/40 text-[#D4AF37] text-xs font-semibold hover:bg-[#D4AF37]/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            Mark Bounced
+                          </button>
+                          <button
+                            disabled={(exceptionReasons[email.id] ?? "").trim().length < 10 || recordException.isPending}
+                            onClick={() => recordException.mutate({ id: email.id, status: "failed", exceptionReason: exceptionReasons[email.id] ?? "" })}
+                            className="px-3 py-1.5 rounded border border-red-400/40 text-red-300 text-xs font-semibold hover:bg-red-400/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            Mark Failed
+                          </button>
+                        </div>
+                        {email.exceptionReason && <p className="text-xs text-red-200/80 mt-2">Current exception: {email.exceptionReason}</p>}
+                      </div>
                     </div>
                   )}
                 </div>

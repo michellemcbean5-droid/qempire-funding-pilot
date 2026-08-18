@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import FundingLayout from "@/components/FundingLayout";
 import { toast } from "sonner";
@@ -36,7 +36,9 @@ const DOC_TYPES = [
 export default function Onboarding() {
   const [step, setStep] = useState(1);
   const [selectedDocType, setSelectedDocType] = useState<typeof DOC_TYPES[number]["value"]>("business_plan");
+  const [aiProcessingConsent, setAiProcessingConsent] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const hydratedProfileRef = useRef(false);
 
   const { data: profile, refetch: refetchProfile } = trpc.business.getProfile.useQuery();
   const { data: documents, refetch: refetchDocs } = trpc.business.getDocuments.useQuery();
@@ -58,6 +60,27 @@ export default function Onboarding() {
     creditScore: profile?.creditScore ?? "",
   });
 
+  useEffect(() => {
+    if (!profile || hydratedProfileRef.current) return;
+    hydratedProfileRef.current = true;
+    setForm({
+      companyName: profile.companyName ?? "",
+      industry: profile.industry ?? "",
+      businessType: profile.businessType ?? "",
+      description: profile.description ?? "",
+      website: profile.website ?? "",
+      yearFounded: profile.yearFounded ?? new Date().getFullYear(),
+      employeeCount: profile.employeeCount ?? "",
+      annualRevenue: profile.annualRevenue ?? "",
+      location: profile.location ?? "",
+      ein: profile.ein ?? "",
+      fundingNeed: profile.fundingNeed ?? "",
+      fundingPurpose: profile.fundingPurpose ?? "",
+      fundingTypes: (profile.fundingTypes as string[]) ?? [],
+      creditScore: profile.creditScore ?? "",
+    });
+  }, [profile]);
+
   const upsertProfile = trpc.business.upsertProfile.useMutation({
     onSuccess: () => { refetchProfile(); toast.success("Profile saved!"); },
     onError: (e) => toast.error(e.message),
@@ -65,6 +88,18 @@ export default function Onboarding() {
 
   const uploadDoc = trpc.business.uploadDocument.useMutation({
     onSuccess: () => { refetchDocs(); toast.success("Document uploaded!"); },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const extractCredentials = trpc.business.extractDocumentCredentials.useMutation({
+    onSuccess: (data) => {
+      refetchDocs();
+      if (data.status === "ready") {
+        toast.success("Credential fields are ready for your review.", { description: "Nothing is added to your profile until you choose Apply." });
+      } else {
+        toast.warning("The document needs manual review.", { description: data.notes });
+      }
+    },
     onError: (e) => toast.error(e.message),
   });
 
@@ -104,6 +139,25 @@ export default function Onboarding() {
         ? f.fundingTypes.filter(t => t !== type)
         : [...f.fundingTypes, type],
     }));
+  };
+
+  const applyExtractedFields = (fields: Record<string, string | number | null>) => {
+    setForm(current => ({
+      ...current,
+      companyName: current.companyName || String(fields.companyName ?? ""),
+      industry: current.industry || String(fields.industry ?? ""),
+      businessType: current.businessType || String(fields.businessType ?? ""),
+      description: current.description || String(fields.description ?? ""),
+      website: current.website || String(fields.website ?? ""),
+      yearFounded: current.yearFounded || (typeof fields.yearFounded === "number" ? fields.yearFounded : new Date().getFullYear()),
+      employeeCount: current.employeeCount || String(fields.employeeCount ?? ""),
+      annualRevenue: current.annualRevenue || String(fields.annualRevenue ?? ""),
+      location: current.location || String(fields.location ?? ""),
+      fundingNeed: current.fundingNeed || String(fields.fundingNeed ?? ""),
+      fundingPurpose: current.fundingPurpose || String(fields.fundingPurpose ?? ""),
+    }));
+    setStep(1);
+    toast.success("Extracted fields were added as editable profile suggestions.");
   };
 
   const handleSave = (isOnboarded = false) => {
@@ -283,7 +337,19 @@ export default function Onboarding() {
           <div className="space-y-5 animate-fade-in-up">
             <div className="cyber-card p-6">
               <h2 className="font-bold text-lg text-[#00FFFF] mb-4">Upload Business Documents</h2>
-              <p className="text-[#F0F0FF]/60 text-sm mb-5">Upload your credentials to strengthen funding applications. All files are encrypted and secure.</p>
+              <p className="text-[#F0F0FF]/60 text-sm mb-5">Upload your credentials to strengthen funding applications. Your files stay in your private vault.</p>
+
+              <label className="flex items-start gap-3 p-3 mb-4 rounded-lg bg-[#00FFFF]/5 border border-[#00FFFF]/20 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={aiProcessingConsent}
+                  onChange={e => setAiProcessingConsent(e.target.checked)}
+                  className="mt-1 accent-[#00FFFF]"
+                />
+                <span className="text-xs text-[#F0F0FF]/65 leading-relaxed">
+                  I authorize FundingPilot AI to extract non-sensitive business credentials from a text-based PDF for my review. Sensitive identifiers, account numbers, and full tax IDs are redacted before analysis. Extracted suggestions never overwrite my profile automatically.
+                </span>
+              </label>
 
               <div className="flex gap-3 mb-4">
                 <select
@@ -312,8 +378,30 @@ export default function Onboarding() {
                       <FileText className="w-5 h-5 text-[#4169E1] flex-shrink-0" />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium text-[#F0F0FF] truncate">{doc.fileName}</div>
-                        <div className="text-xs text-[#F0F0FF]/40">{doc.docType?.replace(/_/g, " ")} · {doc.fileSize ? `${(doc.fileSize / 1024).toFixed(1)} KB` : ""}</div>
+                        <div className="text-xs text-[#F0F0FF]/40">{doc.docType?.replace(/_/g, " ")} · {doc.fileSize ? `${(doc.fileSize / 1024).toFixed(1)} KB` : ""} · {doc.parseStatus?.replace(/_/g, " ")}</div>
+                        {doc.parseStatus === "ready" && doc.extractedFields && (
+                          <div className="mt-2 flex items-center gap-2 flex-wrap">
+                            <span className="text-[11px] text-[#00FFFF]">AI suggestions ready · {doc.extractionConfidence ?? 0}% confidence</span>
+                            <button
+                              onClick={() => applyExtractedFields(doc.extractedFields as Record<string, string | number | null>)}
+                              className="text-[11px] px-2 py-1 rounded border border-[#00FFFF]/30 text-[#00FFFF] hover:bg-[#00FFFF]/10"
+                            >
+                              Apply Suggested Fields
+                            </button>
+                          </div>
+                        )}
+                        {doc.extractionNotes && doc.parseStatus !== "ready" && <div className="text-[11px] text-[#D4AF37] mt-1">{doc.extractionNotes}</div>}
                       </div>
+                      {doc.mimeType === "application/pdf" && doc.parseStatus !== "processing" && doc.parseStatus !== "ready" && (
+                        <button
+                          onClick={() => extractCredentials.mutate({ id: doc.id, aiProcessingConsent: true })}
+                          disabled={!aiProcessingConsent || extractCredentials.isPending}
+                          title={!aiProcessingConsent ? "Confirm AI processing consent first" : "Extract credential suggestions"}
+                          className="text-xs px-2.5 py-1.5 rounded border border-[#BF00FF]/35 text-[#BF00FF] hover:bg-[#BF00FF]/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          {extractCredentials.isPending ? "Extracting…" : "Extract PDF"}
+                        </button>
+                      )}
                       <a href={doc.fileUrl} target="_blank" rel="noreferrer" className="text-xs text-[#00FFFF] hover:underline">View</a>
                       <button onClick={() => deleteDoc.mutate({ id: doc.id })} className="text-[#F0F0FF]/30 hover:text-red-400 transition-colors">
                         <Trash2 className="w-4 h-4" />

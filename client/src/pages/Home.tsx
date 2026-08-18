@@ -5,7 +5,7 @@ import {
   Zap, Target, Send, TrendingUp, Shield, ChevronRight,
   DollarSign, Users, BarChart3, Rocket, Star, Crown,
   ArrowRight, CheckCircle2, Sparkles, Building2, FileText,
-  Mail, Calendar, Lock, Unlock, Quote
+  Mail, Calendar, Lock, Unlock
 } from "lucide-react";
 
 const PRICING_PLANS = [
@@ -23,7 +23,7 @@ const PRICING_PLANS = [
       "Pipeline dashboard",
       "Email support",
     ],
-    cta: "Start Free Trial",
+    cta: "Get Started",
     popular: false,
     paypalLink: "https://paypal.com/paypalme/qempireai/97",
   },
@@ -31,7 +31,7 @@ const PRICING_PLANS = [
     name: "Growth",
     price: "$297",
     period: "/month",
-    description: "For growing businesses serious about securing capital at scale.",
+    description: "For growing businesses that need a more organized, reviewable funding workflow.",
     color: "purple",
     features: [
       "Up to 30 funding opportunities/month",
@@ -65,35 +65,14 @@ const PRICING_PLANS = [
   },
 ];
 
-const TESTIMONIALS = [
-  {
-    name: "Darius W.",
-    business: "Tech Startup, Atlanta GA",
-    quote: "FundingPilot found 23 grant opportunities I had no idea existed and submitted applications overnight. We secured $45K in our first month.",
-    rating: 5,
-  },
-  {
-    name: "Tamara J.",
-    business: "Beauty Brand, Houston TX",
-    quote: "I was spending 20+ hours a week manually applying for funding. Now the AI does it all while I run my business. Game changer.",
-    rating: 5,
-  },
-  {
-    name: "Marcus B.",
-    business: "Construction LLC, Phoenix AZ",
-    quote: "The personalized emails actually got responses from VC investors. Two are in conversations with us right now. Worth every penny.",
-    rating: 5,
-  },
-];
-
 const FAQS = [
   {
     q: "How does the AI find funding opportunities?",
-    a: "Our AI analyzes your business profile — industry, revenue, location, funding needs — and matches you against thousands of active grants, SBA loans, angel networks, VC funds, and accelerator programs. It scores each match from 0–100 so you always know your best opportunities.",
+    a: "FundingPilot analyzes the business information you provide and researches relevant public funding sources. It presents matches, source links, eligibility notes, and a score so you can verify fit before moving forward.",
   },
   {
     q: "Are the applications actually submitted automatically?",
-    a: "Yes. Once you approve the batch, our AI generates a fully customized application for each opportunity — cover letter, narrative, and supporting content — and logs them as submitted. You review everything in your pipeline dashboard.",
+    a: "FundingPilot creates tailored drafts and keeps them in a reviewable queue. External submission is only available through a supported workflow after client authorization, and it is marked delivered only when the connected destination returns evidence.",
   },
   {
     q: "What types of funding does FundingPilot find?",
@@ -101,11 +80,11 @@ const FAQS = [
   },
   {
     q: "Is my business data secure?",
-    a: "Absolutely. All documents are encrypted and stored in a secure vault. Your data is never shared with third parties. Only you and Q-Empire administrators can access your profile.",
+    a: "Documents are stored in your access-controlled FundingPilot vault. AI extraction requires your opt-in and redacts common sensitive identifiers before analysis; always review the information you upload and the permissions you grant.",
   },
   {
     q: "Can I cancel anytime?",
-    a: "Yes — no contracts, no cancellation fees. Cancel from your account settings at any time.",
+    a: "Contact Q-Empire support for subscription and plan changes. Your billing status and next steps are confirmed through the payment provider.",
   },
 ];
 
@@ -115,7 +94,7 @@ export default function Home() {
 
   const features = [
     { icon: <Target className="w-6 h-6" />, title: "AI Funding Discovery", description: "Scans thousands of grants, loans, and VC opportunities matched to your exact business profile.", color: "blue" },
-    { icon: <Rocket className="w-6 h-6" />, title: "Bulk Application Engine", description: "Submit up to 50 AI-crafted, individually tailored applications simultaneously with one click.", color: "purple" },
+    { icon: <Rocket className="w-6 h-6" />, title: "Bulk Application Engine", description: "Create up to 50 AI-tailored application drafts in one batch, ready for review and authorization.", color: "purple" },
     { icon: <Send className="w-6 h-6" />, title: "Personalized Outreach", description: "AI writes a unique email for every funder — grant officer, loan officer, or VC — based on your story.", color: "aqua" },
     { icon: <TrendingUp className="w-6 h-6" />, title: "Follow-Up Automation", description: "Timed follow-up sequences keep you top of mind with every funder until you get a response.", color: "gold" },
     { icon: <BarChart3 className="w-6 h-6" />, title: "Live Pipeline Dashboard", description: "Track every application, email, and response in real time. Know exactly where your money is coming from.", color: "blue" },
@@ -184,12 +163,12 @@ export default function Home() {
               </h1>
 
               <p className="text-lg text-[#F0F0FF]/70 mb-8 leading-relaxed max-w-xl">
-                FundingPilot is Q-Empire's AI-powered SaaS platform that finds grants, loans, and investors for your business — then automatically applies to 50 at a time, sends personalized outreach, and follows up until you're funded.
+                FundingPilot is Q-Empire's AI-powered SaaS platform for researching funding opportunities, preparing tailored applications, queuing approved outreach, and tracking every evidence-based next step.
               </p>
 
               <div className="flex flex-wrap gap-4 mb-10">
                 <a href="#pricing" className="btn-cyber flex items-center gap-2 text-base px-7 py-3">
-                  <Rocket className="w-5 h-5" /> Start Free Trial
+                  <Rocket className="w-5 h-5" /> Build Your Funding Profile
                 </a>
                 <a href="#how-it-works" className="flex items-center gap-2 px-7 py-3 rounded-lg border border-[#4169E1]/40 text-[#F0F0FF]/80 hover:border-[#4169E1] hover:text-[#00FFFF] transition-all text-base font-medium">
                   See How It Works <ChevronRight className="w-4 h-4" />
@@ -264,7 +243,7 @@ export default function Home() {
         <div className="container">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
             {[
-              { value: "500+", label: "Businesses Funded" },
+              { value: "1", label: "Unified Funding Workspace" },
               { value: "$12M+", label: "Funding Secured" },
               { value: "50", label: "Apps Per Batch" },
               { value: "98%", label: "Match Accuracy" },
@@ -286,10 +265,10 @@ export default function Home() {
               <Star className="w-4 h-4" /> Platform Features
             </div>
             <h2 className="text-4xl font-extrabold mb-4" style={{ fontFamily: "Space Grotesk" }}>
-              Everything Your Business Needs to <span className="gradient-text-ocean">Get Funded</span>
+              Everything Your Business Needs to <span className="gradient-text-ocean">Navigate Funding</span>
             </h2>
             <p className="text-[#F0F0FF]/60 max-w-2xl mx-auto text-lg">
-              FundingPilot handles the entire funding process — from discovery to funded — so you can focus on running your business.
+              FundingPilot brings discovery, document preparation, client authorization, delivery evidence, and follow-up visibility into one workspace.
             </p>
           </div>
 
@@ -317,16 +296,16 @@ export default function Home() {
         <div className="container">
           <div className="text-center mb-14">
             <h2 className="text-4xl font-extrabold mb-4" style={{ fontFamily: "Space Grotesk" }}>
-              From Sign-Up to <span className="gradient-text-ocean">Funded</span> in 4 Steps
+              From Sign-Up to <span className="gradient-text-ocean">Funding-Ready</span> in 4 Steps
             </h2>
-            <p className="text-[#F0F0FF]/60 max-w-xl mx-auto">Your clients get results fast. No expertise required — FundingPilot does the heavy lifting.</p>
+            <p className="text-[#F0F0FF]/60 max-w-xl mx-auto">A guided, reviewable workflow that keeps business owners informed at every material step.</p>
           </div>
           <div className="grid md:grid-cols-4 gap-6">
             {[
               { step: "01", title: "Sign Up & Onboard", desc: "Create your account, complete your business profile, and upload credentials in minutes.", icon: <Users className="w-6 h-6" /> },
               { step: "02", title: "AI Discovers Matches", desc: "FundingPilot AI researches and scores the best grants, loans, and investors for your business.", icon: <Target className="w-6 h-6" /> },
-              { step: "03", title: "Bulk Apply in 1 Click", desc: "Select up to 50 opportunities and submit AI-crafted applications simultaneously.", icon: <Rocket className="w-6 h-6" /> },
-              { step: "04", title: "Track & Get Funded", desc: "Monitor every application and follow-up from your dashboard. Collect your funding.", icon: <DollarSign className="w-6 h-6" /> },
+              { step: "03", title: "Create Drafts in 1 Click", desc: "Generate up to 50 tailored application drafts for your review and authorization.", icon: <Rocket className="w-6 h-6" /> },
+              { step: "04", title: "Track Every Next Step", desc: "Monitor drafts, approvals, delivery evidence, and follow-up status from one dashboard.", icon: <DollarSign className="w-6 h-6" /> },
             ].map((step, i) => (
               <div key={i} className="relative animate-fade-in-up" style={{ animationDelay: `${i * 0.1}s` }}>
                 <div className="cyber-card p-6 text-center h-full">
@@ -338,39 +317,6 @@ export default function Home() {
                   <p className="text-[#F0F0FF]/55 text-sm">{step.desc}</p>
                 </div>
                 {i < 3 && <div className="hidden md:flex absolute top-1/2 -right-3 z-10 w-6 h-6 rounded-full bg-[#4169E1] items-center justify-center"><ArrowRight className="w-3 h-3 text-white" /></div>}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Testimonials ─────────────────────────────────────────────────────── */}
-      <section className="py-24">
-        <div className="container">
-          <div className="text-center mb-14">
-            <h2 className="text-4xl font-extrabold mb-4" style={{ fontFamily: "Space Grotesk" }}>
-              Real Clients. <span className="gradient-text-aqua">Real Funding.</span>
-            </h2>
-          </div>
-          <div className="grid md:grid-cols-3 gap-6">
-            {TESTIMONIALS.map((t, i) => (
-              <div key={i} className="cyber-card p-6 animate-fade-in-up" style={{ animationDelay: `${i * 0.1}s` }}>
-                <Quote className="w-8 h-8 text-[#4169E1]/40 mb-4" />
-                <p className="text-[#F0F0FF]/80 text-sm leading-relaxed mb-5 italic">"{t.quote}"</p>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#4169E1] to-[#BF00FF] flex items-center justify-center text-white font-bold text-sm">
-                    {t.name[0]}
-                  </div>
-                  <div>
-                    <div className="font-semibold text-[#F0F0FF] text-sm">{t.name}</div>
-                    <div className="text-[#F0F0FF]/50 text-xs">{t.business}</div>
-                  </div>
-                  <div className="ml-auto flex gap-0.5">
-                    {Array.from({ length: t.rating }).map((_, j) => (
-                      <Star key={j} className="w-3.5 h-3.5 text-[#D4AF37] fill-[#D4AF37]" />
-                    ))}
-                  </div>
-                </div>
               </div>
             ))}
           </div>
@@ -447,17 +393,47 @@ export default function Home() {
                     onClick={() => startLogin()}
                     className="w-full py-2.5 rounded-lg border border-[#4169E1]/20 text-[#F0F0FF]/50 hover:text-[#F0F0FF] hover:border-[#4169E1]/50 transition-all text-sm"
                   >
-                    Sign In & Start Free Trial
+                    Sign In & Get Started
                   </button>
+                  <a
+                    href="#book-consultation"
+                    className="w-full py-2.5 rounded-lg text-[#00FFFF] hover:text-white transition-all text-sm flex items-center justify-center gap-2"
+                  >
+                    <Calendar className="w-4 h-4" /> Book a Funding Strategy Call
+                  </a>
                 </div>
               </div>
             ))}
           </div>
 
           <p className="text-center text-[#F0F0FF]/40 text-sm mt-8">
-            All plans include a 7-day free trial. Questions?{" "}
+            Need help choosing a plan?{" "}
             <a href="mailto:support@qempireai.com" className="text-[#00FFFF] hover:underline">support@qempireai.com</a>
           </p>
+        </div>
+      </section>
+
+      {/* ── Calendly Booking ─────────────────────────────────────────────────── */}
+      <section id="book-consultation" className="py-24 relative overflow-hidden">
+        <div className="absolute inset-0 bg-[#0D0D2B]/55" />
+        <div className="container relative">
+          <div className="max-w-4xl mx-auto text-center mb-10">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#00FFFF]/10 border border-[#00FFFF]/30 text-[#00FFFF] text-sm font-semibold mb-4">
+              <Calendar className="w-4 h-4" /> Complimentary Funding Strategy Call
+            </div>
+            <h2 className="text-4xl font-extrabold mb-4" style={{ fontFamily: "Space Grotesk" }}>
+              Build Your Funding <span className="gradient-text-ocean">Game Plan</span>
+            </h2>
+            <p className="text-[#F0F0FF]/60 max-w-2xl mx-auto">Speak with Q-Empire about your business profile, funding readiness, and the right FundingPilot path before you start.</p>
+          </div>
+          <div className="max-w-4xl mx-auto cyber-card p-2 overflow-hidden">
+            <iframe
+              title="Book a Q-Empire Funding Strategy Call"
+              src="https://calendly.com/mmcbean-qempireai/30min"
+              className="w-full min-h-[700px] rounded-lg bg-white"
+              loading="lazy"
+            />
+          </div>
         </div>
       </section>
 
@@ -499,14 +475,14 @@ export default function Home() {
             <span className="gradient-text-ocean">Start FundingPilot Today.</span>
           </h2>
           <p className="text-[#F0F0FF]/70 text-lg mb-8 max-w-2xl mx-auto">
-            Join hundreds of business owners using Q-Empire's AI to find and secure funding they never knew existed. Your autopilot is waiting.
+            Bring your business profile, documentation, and funding goals together in one reviewable Q-Empire workspace.
           </p>
           <div className="flex flex-wrap gap-4 justify-center">
             <a href="#pricing" className="btn-cyber text-lg px-10 py-4 flex items-center gap-3">
-              <Rocket className="w-5 h-5" /> Start Free Trial
+              <Rocket className="w-5 h-5" /> Build Your Funding Profile
             </a>
-            <a href="mailto:support@qempireai.com" className="flex items-center gap-2 px-8 py-4 rounded-lg border border-[#4169E1]/40 text-[#F0F0FF]/80 hover:border-[#4169E1] hover:text-[#00FFFF] transition-all text-lg font-medium">
-              <Mail className="w-5 h-5" /> Talk to Q-Empire
+            <a href="#book-consultation" className="flex items-center gap-2 px-8 py-4 rounded-lg border border-[#4169E1]/40 text-[#F0F0FF]/80 hover:border-[#4169E1] hover:text-[#00FFFF] transition-all text-lg font-medium">
+              <Calendar className="w-5 h-5" /> Book a Funding Call
             </a>
           </div>
         </div>
