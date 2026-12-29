@@ -40,7 +40,7 @@ export default function FundingDetailScreen({ navigation }: any) {
 
   const loadData = async () => {
     setLoading(true);
-    await new Promise(resolve => setTimeout(resolve, 800));
+    await new Promise<void>((resolve) => setTimeout(() => resolve(), 800));
     
     if (opportunity && canUseFeature('aiGenerations')) {
       try {

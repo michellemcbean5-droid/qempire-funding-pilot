@@ -8,7 +8,6 @@ import {
   Alert,
 } from 'react-native';
 import {
-  useStripe,
   initPaymentSheet,
   presentPaymentSheet,
   confirmPaymentSheetPayment,
@@ -45,7 +44,6 @@ const StripePaymentSheet: React.FC<StripePaymentSheetProps> = ({
   onCancel,
   testMode = true,
 }) => {
-  const { loading: stripeLoading } = useStripe();
   const [isLoading, setIsLoading] = useState(false);
   const [paymentReady, setPaymentReady] = useState(false);
 
@@ -126,10 +124,10 @@ const StripePaymentSheet: React.FC<StripePaymentSheetProps> = ({
       <TouchableOpacity
         style={[styles.payButton, isLoading && styles.payButtonDisabled]}
         onPress={handlePresentPaymentSheet}
-        disabled={isLoading || stripeLoading}
+        disabled={isLoading}
         activeOpacity={0.8}
       >
-        {isLoading || stripeLoading ? (
+        {isLoading ? (
           <ActivityIndicator color="#ffffff" />
         ) : (
           <Text style={styles.payButtonText}>

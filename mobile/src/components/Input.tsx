@@ -39,10 +39,16 @@ export const Input: React.FC<InputProps> = ({
         <TextInput
           style={[styles.input, style]}
           placeholderTextColor="#64748b"
+          accessibilityLabel={textInputProps.accessibilityLabel || label}
+          aria-invalid={!!error}
           {...textInputProps}
         />
       </View>
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {error && (
+        <Text style={styles.errorText} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      )}
       {helper && !error && <Text style={styles.helperText}>{helper}</Text>}
     </View>
   );
@@ -65,7 +71,13 @@ export const SearchInput: React.FC<
         {...props}
       />
       {props.value && onClear && (
-        <TouchableOpacity onPress={onClear} style={styles.clearButton}>
+        <TouchableOpacity
+          onPress={onClear}
+          style={styles.clearButton}
+          accessibilityRole="button"
+          accessibilityLabel="Clear search"
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
           <Ionicons name="close-circle" size={18} color="#64748b" />
         </TouchableOpacity>
       )}

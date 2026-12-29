@@ -91,7 +91,7 @@ export default function InsightsScreen({ navigation }: any) {
 
   const loadInsights = async () => {
     setLoading(true);
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    await new Promise<void>((resolve) => setTimeout(() => resolve(), 1000));
     MOCK_INSIGHTS.forEach(insight => {
       if (!insights.find(i => i.id === insight.id)) {
         addInsight(insight);

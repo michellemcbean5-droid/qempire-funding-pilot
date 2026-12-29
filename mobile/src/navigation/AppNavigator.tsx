@@ -3,26 +3,43 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, DarkTheme, NavigatorScreenParams, LinkingOptions } from '@react-navigation/native';
 import * as Linking from 'expo-linking';
 
-import HomeScreen from './screens/HomeScreen';
-import FundingDetailScreen from './screens/FundingDetailScreen';
-import PortfolioScreen from './screens/PortfolioScreen';
-import AIScreen from './screens/AIScreen';
-import InsightsScreen from './screens/InsightsScreen';
-import NotificationsScreen from './screens/NotificationsScreen';
-import ProfileScreen from './screens/ProfileScreen';
-import SettingsScreen from './screens/SettingsScreen';
-import SubscriptionScreen from './screens/SubscriptionScreen';
-import ApplicationEditorScreen from './screens/ApplicationEditorScreen';
+import HomeScreen from '../screens/HomeScreen';
+import FundingDetailScreen from '../screens/FundingDetailScreen';
+import PortfolioScreen from '../screens/PortfolioScreen';
+import AIScreen from '../screens/AIScreen';
+import InsightsScreen from '../screens/InsightsScreen';
+import NotificationsScreen from '../screens/NotificationsScreen';
+import ProfileScreen from '../screens/ProfileScreen';
+import SettingsScreen from '../screens/SettingsScreen';
+import SubscriptionScreen from '../screens/SubscriptionScreen';
+import ApplicationEditorScreen from '../screens/ApplicationEditorScreen';
 
-import { useNotificationStore } from './store/notificationStore';
+import { useNotificationStore } from '../store/notificationStore';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
-const linking = {
+export type MainTabParamList = {
+  Home: undefined;
+  Portfolio: undefined;
+  AI: undefined;
+  Insights: undefined;
+  Settings: undefined;
+};
+
+export type RootStackParamList = {
+  Main: NavigatorScreenParams<MainTabParamList>;
+  FundingDetail: { id: string };
+  Notifications: undefined;
+  Profile: undefined;
+  Subscription: undefined;
+  ApplicationEditor: { opportunityId: string };
+};
+
+const linking: LinkingOptions<RootStackParamList> = {
   prefixes: ['qempire-funding://', 'https://qempire.com'],
   config: {
     screens: {

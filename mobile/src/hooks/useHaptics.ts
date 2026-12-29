@@ -1,5 +1,4 @@
 import { useCallback } from 'react';
-import { Haptics } from 'react-native';
 import * as HapticsExpo from 'expo-haptics';
 
 export function useHaptics() {

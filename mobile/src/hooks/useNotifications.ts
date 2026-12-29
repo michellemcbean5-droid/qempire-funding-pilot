@@ -67,7 +67,13 @@ export function useNotifications() {
           sound: 'default',
           badge: 1,
         },
-        trigger: delaySeconds > 0 ? { seconds: delaySeconds } : null,
+        trigger:
+          delaySeconds > 0
+            ? {
+                type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+                seconds: delaySeconds,
+              }
+            : null,
       });
 
       addNotification({

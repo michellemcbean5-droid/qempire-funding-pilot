@@ -154,8 +154,8 @@ export function useIAP() {
       sku: sub.productId,
       title: sub.title,
       description: sub.description,
-      price: sub.localizedPrice || sub.price,
-      currency: sub.currency,
+      price: (sub as any).localizedPrice || (sub as any).price,
+      currency: (sub as any).currency,
       period: (sub as any).subscriptionPeriodAndroid || (sub as any).subscriptionPeriodUnitIOS,
       freeTrial: (sub as any).freeTrialPeriodAndroid || (sub as any).introductoryPriceNumberOfPeriodsIOS,
     }));

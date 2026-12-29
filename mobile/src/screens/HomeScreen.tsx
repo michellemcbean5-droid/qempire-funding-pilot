@@ -115,7 +115,7 @@ export default function HomeScreen({ navigation }: any) {
     setLoading(true);
     try {
       // In production, fetch from API
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await new Promise<void>((resolve) => setTimeout(() => resolve(), 1000));
       addOpportunities(MOCK_OPPORTUNITIES);
     } finally {
       setLoading(false);

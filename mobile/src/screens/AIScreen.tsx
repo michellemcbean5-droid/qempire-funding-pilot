@@ -101,7 +101,7 @@ export default function AIScreen() {
         response = 'I understand you\'re looking for help with funding. I can assist with:\n\n• Finding grants, loans, and VC opportunities\n• Drafting funding applications\n• Analyzing market trends\n• Writing investor outreach emails\n• Preparing pitch decks\n• Reviewing eligibility requirements\n\nWhat specific aspect would you like to focus on?';
       }
 
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      await new Promise<void>((resolve) => setTimeout(() => resolve(), 1500));
 
       const assistantMessage: ChatMessage = {
         id: `assistant-${Date.now()}`,
