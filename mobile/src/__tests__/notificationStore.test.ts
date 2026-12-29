@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react-native';
-import { useNotificationStore } from '../src/store/notificationStore';
+import { useNotificationStore } from '../store/notificationStore';
 
 describe('NotificationStore', () => {
   beforeEach(() => {

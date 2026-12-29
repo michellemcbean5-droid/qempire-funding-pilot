@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react-native';
-import { useFundingStore } from '../src/store/fundingStore';
+import { useFundingStore } from '../store/fundingStore';
 
 describe('FundingStore', () => {
   const mockOpportunity = {

@@ -1,4 +1,4 @@
-import { revenueCatService, REVENUECAT_OFFERINGS } from '../src/services/revenueCatService';
+import { revenueCatService, REVENUECAT_OFFERINGS } from '../services/revenueCatService';
 
 describe('RevenueCatService', () => {
   it('should have correct offering identifiers', () => {

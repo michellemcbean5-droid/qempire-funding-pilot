@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react-native';
-import { useSubscriptionStore } from '../src/store/subscriptionStore';
+import { useSubscriptionStore } from '../store/subscriptionStore';
 
 describe('SubscriptionStore', () => {
   beforeEach(() => {

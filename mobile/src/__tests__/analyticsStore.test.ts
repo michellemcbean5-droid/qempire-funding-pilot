@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react-native';
-import { useAnalyticsStore } from '../src/store/analyticsStore';
+import { useAnalyticsStore } from '../store/analyticsStore';
 
 describe('AnalyticsStore', () => {
   beforeEach(() => {

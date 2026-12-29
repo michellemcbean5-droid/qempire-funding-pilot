@@ -11,13 +11,16 @@ import { Ionicons } from '@expo/vector-icons';
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'premium';
   size?: 'sm' | 'md' | 'lg';
   icon?: string;
   loading?: boolean;
   disabled?: boolean;
   fullWidth?: boolean;
   style?: any;
+  testID?: string;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -30,6 +33,9 @@ export const Button: React.FC<ButtonProps> = ({
   disabled = false,
   fullWidth = false,
   style,
+  testID,
+  accessibilityLabel,
+  accessibilityHint,
 }) => {
   const isDisabled = disabled || loading;
 
@@ -59,6 +65,11 @@ export const Button: React.FC<ButtonProps> = ({
       borderColor: '#ef4444',
       textColor: '#ffffff',
     },
+    premium: {
+      backgroundColor: '#f59e0b',
+      borderColor: '#fbbf24',
+      textColor: '#1e293b',
+    },
   };
 
   const sizeStyles = {
@@ -75,6 +86,11 @@ export const Button: React.FC<ButtonProps> = ({
       onPress={onPress}
       disabled={isDisabled}
       activeOpacity={0.8}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || title}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={[
         styles.button,
         {

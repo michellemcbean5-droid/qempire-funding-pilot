@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react-native';
-import { useSettingsStore } from '../src/store/settingsStore';
+import { useSettingsStore } from '../store/settingsStore';
 
 describe('SettingsStore', () => {
   beforeEach(() => {

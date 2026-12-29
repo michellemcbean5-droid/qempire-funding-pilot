@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react-native';
-import { useAuthStore } from '../src/store/authStore';
+import { useAuthStore } from '../store/authStore';
 
 describe('AuthStore', () => {
   beforeEach(() => {

@@ -41,7 +41,12 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.description}>{description}</Text>
       {actionLabel && onAction && (
-        <TouchableOpacity style={styles.button} onPress={onAction}>
+        <TouchableOpacity
+          style={styles.button}
+          onPress={onAction}
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel}
+        >
           <Text style={styles.buttonText}>{actionLabel}</Text>
         </TouchableOpacity>
       )}
@@ -49,6 +54,8 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         <TouchableOpacity
           style={styles.secondaryButton}
           onPress={onSecondaryAction}
+          accessibilityRole="button"
+          accessibilityLabel={secondaryActionLabel}
         >
           <Text style={styles.secondaryButtonText}>{secondaryActionLabel}</Text>
         </TouchableOpacity>
@@ -93,6 +100,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
     marginBottom: 12,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   buttonText: {
     color: '#ffffff',
@@ -102,6 +111,8 @@ const styles = StyleSheet.create({
   secondaryButton: {
     paddingHorizontal: 24,
     paddingVertical: 12,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   secondaryButtonText: {
     color: '#3b82f6',

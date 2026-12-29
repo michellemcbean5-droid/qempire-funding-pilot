@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react-native';
-import { useAIStore } from '../src/store/aiStore';
+import { useAIStore } from '../store/aiStore';
 
 describe('AIStore', () => {
   beforeEach(() => {
