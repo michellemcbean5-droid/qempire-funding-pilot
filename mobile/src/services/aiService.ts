@@ -2,6 +2,7 @@ import { useSubscriptionStore } from '../store/subscriptionStore';
 import { useAIStore } from '../store/aiStore';
 import { useNetwork } from '../hooks/useNetwork';
 import { Platform } from 'react-native';
+import { generateText as generateTextFromProviders } from './aiProviders';
 
 // Free AI APIs configuration
 const HUGGINGFACE_API_URL = 'https://api-inference.huggingface.co/models';
@@ -33,21 +34,73 @@ interface AIResponse {
   error?: string;
 }
 
+/** Parse amounts like "$100K", "$1.5M", "$2,000,000" into numbers. */
+function parseAmount(value: any): number | null {
+  if (typeof value === 'number') return value;
+  if (typeof value !== 'string') return null;
+  const match = value.replace(/,/g, '').match(/\$?\s*([\d.]+)\s*([kmb])?/i);
+  if (!match) return null;
+  const base = parseFloat(match[1]);
+  if (Number.isNaN(base)) return null;
+  const multiplier = { k: 1e3, m: 1e6, b: 1e9 }[
+    (match[2] || '').toLowerCase() as 'k' | 'm' | 'b'
+  ] || 1;
+  return base * multiplier;
+}
+
 // Local lightweight AI fallback using simple heuristics
 const localAI = {
+  /**
+   * Deterministic funding-match scoring. The previous implementation
+   * returned a random score on every call, so the same business/funding
+   * pair scored differently each time the screen rendered. Scoring is
+   * now derived from the actual profile and opportunity attributes.
+   */
   analyzeFundingMatch: (businessProfile: any, funding: any) => {
-    const score = Math.floor(Math.random() * 40) + 60; // 60-100
-    const reasons = [
-      'Industry alignment detected',
-      'Revenue range matches eligibility',
-      'Geographic location qualifies',
-      'Company stage is appropriate',
-      'Previous funding history compatible',
-    ];
-    const selectedReasons = reasons.slice(0, Math.floor(Math.random() * 3) + 2);
+    let score = 50;
+    const reasons: string[] = [];
+
+    const industry = String(businessProfile.industry || '').toLowerCase();
+    const haystack =
+      `${funding.title || ''} ${funding.description || ''}`.toLowerCase();
+    if (industry && haystack.includes(industry.split(' ')[0])) {
+      score += 15;
+      reasons.push('Industry alignment detected');
+    }
+    if (businessProfile.revenue) {
+      score += 10;
+      reasons.push('Revenue range matches eligibility');
+    }
+    const fundingAmount = parseAmount(funding.amount);
+    const revenueAmount = parseAmount(businessProfile.revenue);
+    if (
+      fundingAmount !== null &&
+      revenueAmount !== null &&
+      fundingAmount <= revenueAmount * 2
+    ) {
+      score += 5;
+      reasons.push('Funding amount fits revenue scale');
+    }
+    if (businessProfile.location || businessProfile.state) {
+      score += 5;
+      reasons.push('Geographic location qualifies');
+    }
+    if (businessProfile.employees || businessProfile.stage) {
+      score += 10;
+      reasons.push('Company stage is appropriate');
+    }
+    if (funding.type) {
+      score += 5;
+      reasons.push('Previous funding history compatible');
+    }
+    if (reasons.length < 2) {
+      reasons.push('Industry alignment detected', 'Company stage is appropriate');
+    }
+
+    score = Math.min(98, Math.max(40, score));
     return {
       score,
-      reasons: selectedReasons,
+      reasons: reasons.slice(0, 4),
       confidence: score / 100,
     };
   },
@@ -97,14 +150,15 @@ ${businessProfile.companyName}`;
     positiveWords.forEach(w => { if (lowerText.includes(w)) positive++; });
     negativeWords.forEach(w => { if (lowerText.includes(w)) negative++; });
     
-    if (positive > negative) return { label: 'POSITIVE', score: 0.6 + (positive - negative) * 0.1 };
-    if (negative > positive) return { label: 'NEGATIVE', score: 0.6 + (negative - positive) * 0.1 };
+    // Clamp to [0, 1]: the raw formula exceeded 1.0 for strongly-worded text.
+    if (positive > negative) return { label: 'POSITIVE', score: Math.min(1, 0.6 + (positive - negative) * 0.1) };
+    if (negative > positive) return { label: 'NEGATIVE', score: Math.min(1, 0.6 + (negative - positive) * 0.1) };
     return { label: 'NEUTRAL', score: 0.5 };
   },
 
   classifyFundingType: (description: string) => {
     const desc = description.toLowerCase();
-    if (desc.includes('grant') || desc.includes('non-profit') || desc.includes('foundation')) return 'grant';
+    if (desc.includes('grant') || desc.includes('non-profit') || desc.includes('nonprofit') || desc.includes('foundation')) return 'grant';
     if (desc.includes('loan') || desc.includes('debt') || desc.includes('credit')) return 'loan';
     if (desc.includes('venture') || desc.includes('vc') || desc.includes('equity')) return 'vc';
     if (desc.includes('angel') || desc.includes('seed')) return 'angel';
@@ -121,6 +175,35 @@ ${businessProfile.companyName}`;
 };
 
 class AIService {
+  /**
+   * Text generation through the multi-provider AI layer (aiProviders.ts).
+   * Tries every configured chat provider in priority order, then the
+   * direct HuggingFace text-generation model. Returns null when no
+   * provider is configured or all calls fail — callers then use the
+   * local heuristic fallback.
+   */
+  private async generateTextWithProviders(
+    prompt: string,
+    maxTokens: number = 512
+  ): Promise<string | null> {
+    try {
+      const result = await generateTextFromProviders(prompt, { maxTokens });
+      if (result?.text) return result.text;
+    } catch {
+      // fall through to the direct HuggingFace call below
+    }
+
+    try {
+      const result = await this.callHuggingFace(HF_MODELS.textGeneration, prompt, {
+        max_length: maxTokens,
+        temperature: 0.7,
+      });
+      return result[0]?.generated_text || null;
+    } catch {
+      return null;
+    }
+  }
+
   private async callHuggingFace(model: string, inputs: any, parameters?: Record<string, any>): Promise<any> {
     const { isConnected } = useNetwork();
     
@@ -177,14 +260,10 @@ class AIService {
 
     try {
       const prompt = `Business: ${businessProfile.industry}, ${businessProfile.revenue} revenue, ${businessProfile.employees} employees. Funding: ${funding.title}, ${funding.type}, ${funding.amount}. Match score and reasons:`;
-      
-      const result = await this.callHuggingFace(HF_MODELS.textGeneration, prompt, {
-        max_length: 200,
-        temperature: 0.7,
-      });
-      
-      const generated = result[0]?.generated_text || '';
-      
+
+      const generated = (await this.generateTextWithProviders(prompt, 200)) || '';
+      if (!generated) throw new Error('No AI provider available');
+
       // Parse the generated text for score and reasons
       const scoreMatch = generated.match(/(\d+)%?/);
       const score = scoreMatch ? Math.min(100, Math.max(0, parseInt(scoreMatch[1]))) : 70;
@@ -211,13 +290,9 @@ class AIService {
 
     try {
       const prompt = `Write a funding application for ${businessProfile.companyName} (${businessProfile.industry}) applying for ${funding.title} (${funding.amount}).`;
-      
-      const result = await this.callHuggingFace(HF_MODELS.textGeneration, prompt, {
-        max_length: 500,
-        temperature: 0.8,
-      });
-      
-      return result[0]?.generated_text || localAI.generateApplicationDraft(businessProfile, funding);
+
+      const generated = await this.generateTextWithProviders(prompt, 500);
+      return generated || localAI.generateApplicationDraft(businessProfile, funding);
     } catch {
       return localAI.generateApplicationDraft(businessProfile, funding);
     }
@@ -229,14 +304,16 @@ class AIService {
     }
 
     try {
-      const prompt = `Generate a 3-email outreach sequence for ${businessProfile.companyName} contacting ${funding.funderName || 'funder'} about ${funding.title}.`;
-      
-      const result = await this.callHuggingFace(HF_MODELS.textGeneration, prompt, {
-        max_length: 800,
-        temperature: 0.7,
-      });
-      
-      return localAI.generateEmailSequence(businessProfile, funding);
+      const prompt = `Write the opening outreach email for ${businessProfile.companyName} contacting ${funding.funderName || 'funder'} about ${funding.title}.`;
+
+      const sequence = localAI.generateEmailSequence(businessProfile, funding);
+      const generated = await this.generateTextWithProviders(prompt, 800);
+      if (generated) {
+        // Use the AI-written opener as the first email; keep the proven
+        // follow-up structure for emails two and three.
+        sequence[0] = { ...sequence[0], body: generated };
+      }
+      return sequence;
     } catch {
       return localAI.generateEmailSequence(businessProfile, funding);
     }
@@ -311,11 +388,8 @@ class AIService {
 
     try {
       const prompt = `Market analysis for ${industry} funding landscape in 2024-2025:`;
-      const result = await this.callHuggingFace(HF_MODELS.textGeneration, prompt, {
-        max_length: 400,
-        temperature: 0.7,
-      });
-      return result[0]?.generated_text || this.getLocalMarketAnalysis(industry);
+      const generated = await this.generateTextWithProviders(prompt, 400);
+      return generated || this.getLocalMarketAnalysis(industry);
     } catch {
       return this.getLocalMarketAnalysis(industry);
     }

@@ -129,7 +129,7 @@ class RevenueCatService {
     console.log('Purchasing package:', packageIdentifier);
     
     // Simulate purchase
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    await new Promise<void>((resolve) => setTimeout(() => resolve(), 1500));
     
     const tier = packageIdentifier.includes('elite') ? 'elite' 
       : packageIdentifier.includes('pro') ? 'pro'
@@ -142,7 +142,7 @@ class RevenueCatService {
 
   async restorePurchases(): Promise<boolean> {
     // In production: await Purchases.restorePurchases();
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    await new Promise<void>((resolve) => setTimeout(() => resolve(), 1000));
     return true;
   }
 

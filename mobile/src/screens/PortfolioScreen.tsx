@@ -36,7 +36,7 @@ export default function PortfolioScreen({ navigation }: any) {
   const filteredOpportunities = opportunities.filter((opp) => {
     if (activeTab === 'all') return true;
     if (activeTab === 'saved') return savedOpportunities.includes(opp.id);
-    if (activeTab === 'applied') return opp.status === 'applied' || opp.status === 'under_review';
+    if (activeTab === 'applied') return opp.status === 'applied';
     if (activeTab === 'funded') return opp.status === 'funded';
     return true;
   });
@@ -86,7 +86,7 @@ export default function PortfolioScreen({ navigation }: any) {
   const stats = {
     total: opportunities.length,
     saved: savedOpportunities.length,
-    applied: opportunities.filter(o => o.status === 'applied' || o.status === 'under_review').length,
+    applied: opportunities.filter(o => o.status === 'applied').length,
     funded: opportunities.filter(o => o.status === 'funded').length,
   };
 

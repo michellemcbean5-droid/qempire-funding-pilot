@@ -49,7 +49,8 @@ export const useAIStore = create<AIState>()(
       dailyQuota: 50,
       quotaUsed: 0,
       addInsight: (insight) =>
-        set((state) => ({ insights: [insight, ...state.insights] })),
+        // Cap stored insights so persisted state stays bounded.
+        set((state) => ({ insights: [insight, ...state.insights].slice(0, 200) })),
       markInsightRead: (id) =>
         set((state) => ({
           insights: state.insights.map((i) =>
@@ -57,8 +58,10 @@ export const useAIStore = create<AIState>()(
           ),
         })),
       addChatMessage: (message) =>
+        // Keep only the most recent 100 messages; the persisted history
+        // previously grew without bound.
         set((state) => ({
-          chatHistory: [...state.chatHistory, message],
+          chatHistory: [...state.chatHistory, message].slice(-100),
         })),
       clearChatHistory: () => set({ chatHistory: [] }),
       setGenerating: (generating) => set({ isGenerating: generating }),

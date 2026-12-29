@@ -57,12 +57,18 @@ export const useFundingStore = create<FundingState>()(
       error: null,
       lastSync: null,
       addOpportunities: (opps) =>
-        set((state) => ({
-          opportunities: [...state.opportunities, ...opps],
-        })),
+        set((state) => {
+          // Dedupe by id: re-running a fetch (e.g. HomeScreen remounts)
+          // previously appended the same opportunities again.
+          const existingIds = new Set(state.opportunities.map((o) => o.id));
+          const fresh = opps.filter((o) => !existingIds.has(o.id));
+          return { opportunities: [...state.opportunities, ...fresh] };
+        }),
       saveOpportunity: (id) =>
         set((state) => ({
-          savedOpportunities: [...state.savedOpportunities, id],
+          savedOpportunities: state.savedOpportunities.includes(id)
+            ? state.savedOpportunities
+            : [...state.savedOpportunities, id],
           opportunities: state.opportunities.map((o) =>
             o.id === id ? { ...o, status: 'saved' as const } : o
           ),

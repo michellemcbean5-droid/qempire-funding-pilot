@@ -151,7 +151,7 @@ export const useSubscriptionStore = create<SubscriptionState>()(
         set({ isLoading: true });
         try {
           // In production, verify with backend/receipt validation
-          await new Promise((resolve) => setTimeout(resolve, 800));
+          await new Promise<void>((resolve) => setTimeout(() => resolve(), 800));
           // Check trial expiry
           const trialEnd = get().trialEndDate;
           if (trialEnd && new Date(trialEnd) < new Date()) {
