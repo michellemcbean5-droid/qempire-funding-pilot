@@ -1,4 +1,4 @@
-import { aiService, localAI } from '../src/services/aiService';
+import { aiService, localAI } from '../services/aiService';
 
 describe('AIService', () => {
   describe('localAI', () => {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
-import { ErrorBoundary } from '../src/components/ErrorBoundary';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 
 // Component that throws
 const ThrowError = () => {

@@ -27,6 +27,11 @@
 - **Local AI Fallback**: All features work offline with heuristic implementations
 - **AI Features**: Funding match scoring, application drafts, email sequences, sentiment analysis, market analysis, competitor alerts
 
+### Multi-Provider AI Layer (`src/services/aiProviders.ts`)
+- **10 providers** behind one config-driven registry: OpenAI, Anthropic Claude, Google Gemini, Mistral, Groq, DeepSeek, Cohere, Hugging Face, Stability AI (image), Replicate
+- **Keys from env only**: set any of the `EXPO_PUBLIC_*_API_KEY` variables (see `.env.example`); keys are never hardcoded
+- **Priority fallback chain**: text generation (funding match, application drafts, email sequences, market analysis) tries each configured chat provider in order, then the direct HuggingFace call, then the local heuristics — features never hard-fail when a provider is down or unconfigured
+
 ### Monetization (4 Tiers)
 | Tier | Price | Features |
 |------|-------|----------|

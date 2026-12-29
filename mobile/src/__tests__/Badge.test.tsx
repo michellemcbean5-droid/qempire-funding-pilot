@@ -1,6 +1,6 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
-import { Badge, TierBadge } from '../src/components/Badge';
+import { Badge, TierBadge } from '../components/Badge';
 
 describe('Badge', () => {
   it('should render with text', () => {

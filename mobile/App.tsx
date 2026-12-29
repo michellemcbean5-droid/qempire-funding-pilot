@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, DarkTheme, NavigatorScreenParams, LinkingOptions } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { View, Text, StyleSheet } from 'react-native';
@@ -25,7 +25,27 @@ import { useNotificationStore } from './src/store/notificationStore';
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
-const linking = {
+export type MainTabParamList = {
+  Home: undefined;
+  Portfolio: undefined;
+  AI: undefined;
+  Insights: undefined;
+  More: undefined;
+};
+
+export type RootStackParamList = {
+  Main: NavigatorScreenParams<MainTabParamList>;
+  FundingDetail: { id: string };
+  Notifications: undefined;
+  Profile: undefined;
+  Subscription: undefined;
+  PaymentHistory: undefined;
+  ApplicationEditor: { opportunityId: string };
+  Analytics: undefined;
+  WebView: { url: string; title?: string };
+};
+
+const linking: LinkingOptions<RootStackParamList> = {
   prefixes: ['qempire-funding://', 'https://qempire.com'],
   config: {
     screens: {
@@ -35,8 +55,7 @@ const linking = {
           Portfolio: 'portfolio',
           AI: 'ai',
           Insights: 'insights',
-          Analytics: 'analytics',
-          Settings: 'settings',
+          More: 'more',
         },
       },
       FundingDetail: 'funding/:id',
@@ -45,6 +64,8 @@ const linking = {
       Subscription: 'subscription',
       PaymentHistory: 'payments/history',
       ApplicationEditor: 'apply/:opportunityId',
+      Analytics: 'analytics',
+      WebView: 'webview',
     },
   },
 };

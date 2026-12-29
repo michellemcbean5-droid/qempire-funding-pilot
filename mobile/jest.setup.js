@@ -42,6 +42,32 @@ jest.mock('expo-linear-gradient', () => ({
   LinearGradient: 'LinearGradient',
 }));
 
+// Mock vector icons: the real package pulls in expo-asset/expo-font native
+// modules that are unavailable under Jest.
+jest.mock('@expo/vector-icons', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  const createMockIcon = (setName) => {
+    const MockIcon = (props) =>
+      React.createElement(Text, { testID: props.testID }, props.name || setName);
+    MockIcon.displayName = setName;
+    return MockIcon;
+  };
+  return {
+    Ionicons: createMockIcon('Ionicons'),
+    MaterialIcons: createMockIcon('MaterialIcons'),
+    MaterialCommunityIcons: createMockIcon('MaterialCommunityIcons'),
+    FontAwesome: createMockIcon('FontAwesome'),
+    FontAwesome5: createMockIcon('FontAwesome5'),
+    Feather: createMockIcon('Feather'),
+    AntDesign: createMockIcon('AntDesign'),
+    Entypo: createMockIcon('Entypo'),
+    createIconSet: () => createMockIcon('CustomIcon'),
+    createIconSetFromFontello: () => createMockIcon('FontelloIcon'),
+    createIconSetFromIcoMoon: () => createMockIcon('IcoMoonIcon'),
+  };
+});
+
 jest.mock('expo-clipboard', () => ({
   setStringAsync: jest.fn(() => Promise.resolve(true)),
   getStringAsync: jest.fn(() => Promise.resolve('')),
